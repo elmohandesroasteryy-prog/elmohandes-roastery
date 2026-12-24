@@ -72,6 +72,94 @@
     .view-section { display: none; max-width: 1280px; margin: 24px auto; padding: 0 20px; }
     .view-section.active { display: block; }
 
+    
+    .hero-banner-wrap {
+      position: relative;
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      margin-bottom: 30px;
+      background: linear-gradient(135deg, var(--color-5), var(--color-4));
+      min-height: 360px;
+    }
+    .hero-slide {
+      display: none;
+      position: relative;
+      min-height: 360px;
+      padding: 46px 56px;
+      color: #fff;
+      background-size: cover;
+      background-position: center;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+    .hero-slide.active { display: flex; }
+    .hero-slide::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, rgba(24,42,33,0.82) 0%, rgba(52,78,65,0.58) 55%, rgba(24,42,33,0.82) 100%);
+      z-index: 0;
+    }
+    .hero-slide-content {
+      position: relative;
+      z-index: 1;
+      max-width: 680px;
+      margin: auto;
+      text-align: center;
+    }
+    .hero-kicker {
+      display: inline-block;
+      background: rgba(233, 226, 211, 0.22);
+      border: 1px solid rgba(255,255,255,0.35);
+      padding: 4px 14px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+    .hero-slide h1 { font-size: 2.2rem; margin-bottom: 10px; line-height: 1.25; }
+    .hero-slide p { font-size: 1.05rem; opacity: 0.95; max-width: 640px; margin: 0 auto 20px; }
+    .hero-nav-btn {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 2;
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.45);
+      background: rgba(20,35,28,0.55);
+      color: #fff;
+      font-size: 1.25rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .hero-nav-btn:hover { background: var(--color-5); }
+    .hero-prev { inset-inline-start: 14px; }
+    .hero-next { inset-inline-end: 14px; }
+    .hero-dots {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 2;
+      display: flex;
+      gap: 8px;
+    }
+    .hero-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      border: none; background: rgba(255,255,255,0.45); cursor: pointer;
+    }
+    .hero-dot.active { background: #fff; width: 24px; border-radius: 999px; }
+    @media (max-width: 720px) {
+      .hero-slide { padding: 36px 20px 50px; min-height: 300px; }
+      .hero-slide h1 { font-size: 1.55rem; }
+    }
+
     .hero {
       padding: 46px 24px;
       background: linear-gradient(135deg, var(--color-5), var(--color-4));
@@ -219,10 +307,11 @@
 
 <!-- 1. HOME VIEW -->
 <div class="view-section active" id="view-home">
-  <div class="hero">
-    <h1 id="heroTitle">أهلاً بكم في محمصة المهندس</h1>
-    <p id="heroSubtitle">أجود أنواع المكسرات الطازجة، اللب والتسالي، المقرمشات، العسل، الشوكولاتة والحلويات بأفضل جودة في مصر.</p>
-    <button class="btn-light" onclick="showView('store')" id="heroShopBtn">تصفح المتجر</button>
+  <div class="hero-banner-wrap" id="heroBannerWrap">
+    <div id="heroSlidesContainer"></div>
+    <button class="hero-nav-btn hero-prev" onclick="prevHeroSlide()" aria-label="Previous">‹</button>
+    <button class="hero-nav-btn hero-next" onclick="nextHeroSlide()" aria-label="Next">›</button>
+    <div class="hero-dots" id="heroDotsContainer"></div>
   </div>
 
   <div class="section-title"><span id="homeCatsTitle">الأقسام</span></div>
@@ -397,6 +486,7 @@
       <button class="tab-btn active" onclick="switchEditorTab('orders', this)">الطلبات والمبيعات</button>
       <button class="tab-btn" onclick="switchEditorTab('products', this)">المنتجات والأسعار</button>
       <button class="tab-btn" onclick="switchEditorTab('offers', this)">العروض</button>
+      <button class="tab-btn" onclick="switchEditorTab('banners', this)">بنرات الرئيسية</button>
       <button class="tab-btn" onclick="switchEditorTab('settings', this)">معلومات المحمصة</button>
     </div>
 
@@ -477,6 +567,33 @@
       <div id="adminOffersList"></div>
     </div>
 
+    <!-- Banners Tab -->
+    <div id="ed-banners" style="display:none;">
+      <h4 style="margin-bottom:8px;">إضافة / تعديل بنر في الصفحة الرئيسية</h4>
+      <input type="hidden" id="editBannerId" />
+      <div class="form-grid">
+        <div class="form-group"><label>شارة صغيرة (عربي)</label><input id="bTagAr" placeholder="مثال: مناسب لأي مناسبة" /></div>
+        <div class="form-group"><label>Tag (EN)</label><input id="bTagEn" placeholder="e.g. Easy Pack" /></div>
+        <div class="form-group"><label>العنوان الرئيسي (عربي)</label><input id="bTitleAr" placeholder="مثال: بوكسات ضيافة ومكسرات ملكية" /></div>
+        <div class="form-group"><label>Title (EN)</label><input id="bTitleEn" placeholder="e.g. Royal Nuts & Hosting Boxes" /></div>
+        <div class="form-group"><label>الوصف (عربي)</label><input id="bSubAr" placeholder="تحميص طازج يومياً بأعلى جودة" /></div>
+        <div class="form-group"><label>Subtitle (EN)</label><input id="bSubEn" placeholder="Freshly roasted daily" /></div>
+        <div class="form-group"><label>نص الزر (عربي)</label><input id="bBtnAr" placeholder="تصفح المتجر" /></div>
+        <div class="form-group"><label>Button (EN)</label><input id="bBtnEn" placeholder="Shop Now" /></div>
+        <div class="form-group"><label>رابط الصورة (URL)</label><input id="bImg" placeholder="https://..." /></div>
+        <div class="form-group"><label>أو ارفع صورة (Supabase Storage)</label><input type="file" id="bImgFile" accept="image/*" /></div>
+        <div class="form-group"><label>الترتيب</label><input type="number" id="bSort" value="1" /></div>
+        <div class="form-group"><label>الحالة</label>
+          <select id="bActive"><option value="true">مفعل</option><option value="false">مخفي</option></select>
+        </div>
+      </div>
+      <div style="display:flex; gap:8px; margin-bottom:14px;">
+        <button class="btn-primary" onclick="saveBanner()">حفظ البنر</button>
+        <button class="btn-outline" onclick="resetBannerForm()">تفريغ الحقول</button>
+      </div>
+      <div id="adminBannersList"></div>
+    </div>
+
     <!-- Settings Tab -->
     <div id="ed-settings" style="display:none;">
       <div class="form-grid">
@@ -529,8 +646,26 @@ let state = {
   offers: [],
   products: [],
   orders: [],
-  reviews: []
+  reviews: [],
+  banners: [
+    {
+      id: 'default-1',
+      tagAr: 'مناسب لأي مناسبة • EASY PACK',
+      tagEn: 'For Every Occasion • EASY PACK',
+      titleAr: 'أهلاً بكم في محمصة المهندس',
+      titleEn: 'Welcome to Al-Mohandes Roastery',
+      subAr: 'أجود أنواع المكسرات الطازجة، اللب والتسالي، المقرمشات، العسل، الشوكولاتة والحلويات بأفضل جودة في مصر.',
+      subEn: 'Freshly roasted nuts, seeds, crackers, pure honey, chocolate, and sweets delivered across Egypt.',
+      btnAr: 'تصفح المتجر',
+      btnEn: 'Shop Now',
+      img: '',
+      sortOrder: 1,
+      active: true
+    }
+  ]
 };
+let heroSlideIndex = 0;
+let heroTimer = null;
 
 let cart = [];
 let lang = 'ar';
@@ -545,11 +680,12 @@ function cur() { return lang === 'ar' ? 'ج.م' : 'EGP'; }
 async function loadPublicData() {
   if (!isConfigured) { renderAll(); return; }
   try {
-    const [setRes, prodRes, offRes, revRes] = await Promise.all([
+    const [setRes, prodRes, offRes, revRes, banRes] = await Promise.all([
       sb.from('settings').select('*').eq('id', 1).maybeSingle(),
       sb.from('products').select('*').order('id', { ascending: false }),
       sb.from('offers').select('*').order('id', { ascending: false }),
-      sb.from('reviews').select('*').order('created_at', { ascending: false })
+      sb.from('reviews').select('*').order('created_at', { ascending: false }),
+      sb.from('hero_banners').select('*').order('sort_order', { ascending: true })
     ]);
     if (setRes.data) {
       const d = setRes.data;
@@ -573,6 +709,22 @@ async function loadPublicData() {
       }));
     }
     if (revRes.data) state.reviews = revRes.data;
+    if (banRes && banRes.data && banRes.data.length) {
+      state.banners = banRes.data.map(b => ({
+        id: b.id,
+        tagAr: b.tag_ar || '',
+        tagEn: b.tag_en || '',
+        titleAr: b.title_ar || '',
+        titleEn: b.title_en || '',
+        subAr: b.sub_ar || '',
+        subEn: b.sub_en || '',
+        btnAr: b.btn_ar || (lang === 'ar' ? 'تصفح المتجر' : 'Shop Now'),
+        btnEn: b.btn_en || 'Shop Now',
+        img: b.img_url || '',
+        sortOrder: Number(b.sort_order ?? 1),
+        active: b.active !== false
+      }));
+    }
   } catch (e) { console.error(e); }
   renderAll();
 }
@@ -613,11 +765,7 @@ function renderAll() {
   document.getElementById('tReviews').textContent = isAr ? 'آراء زبائننا' : 'Reviews';
   document.getElementById('cartLabel').textContent = isAr ? 'السلة' : 'Cart';
 
-  document.getElementById('heroTitle').textContent = isAr ? `أهلاً بكم في ${s.nameAr}` : `Welcome to ${s.nameEn}`;
-  document.getElementById('heroSubtitle').textContent = isAr
-    ? 'أجود أنواع المكسرات الطازجة، اللب والتسالي، المقرمشات، العسل، الشوكولاتة والحلويات بأفضل جودة في مصر.'
-    : 'Freshly roasted nuts, seeds, crackers, pure honey, chocolate, and sweets delivered across Egypt.';
-  document.getElementById('heroShopBtn').textContent = isAr ? 'تصفح المتجر' : 'Shop Now';
+  renderHeroSlider();
 
   document.getElementById('homeCatsTitle').textContent = isAr ? 'الأقسام' : 'Categories';
   document.getElementById('homeOffersTitle').textContent = isAr ? '🔥 العروض' : '🔥 Offers';
@@ -668,6 +816,19 @@ function renderAll() {
   document.getElementById('flReviews').textContent = isAr ? 'آراء زبائننا' : 'Reviews';
   document.getElementById('fCopyName').textContent = isAr ? s.nameAr : s.nameEn;
   document.getElementById('fRights').textContent = isAr ? 'جميع الحقوق محفوظة' : 'All Rights Reserved';
+
+  document.getElementById('cartTitle').textContent = isAr ? 'عربة التسوق وإتمام الطلب' : 'Cart & Checkout';
+  document.getElementById('cartTotalLabel').textContent = isAr ? 'الإجمالي:' : 'Total:';
+  document.getElementById('ckTitle').textContent = isAr ? 'بيانات التوصيل' : 'Delivery Details';
+  document.getElementById('ckNameL').textContent = isAr ? 'الإسم بالكامل *' : 'Full Name *';
+  document.getElementById('ckPhone1L').textContent = isAr ? 'رقم الهاتف (إلزامي) *' : 'Phone Number (Required) *';
+  document.getElementById('ckPhone2L').textContent = isAr ? 'رقم هاتف آخر (اختياري)' : 'Secondary Phone (Optional)';
+  document.getElementById('ckCityL').textContent = isAr ? 'المدينة *' : 'City *';
+  document.getElementById('ckAddrL').textContent = isAr ? 'العنوان بالتفصيل *' : 'Detailed Address *';
+  document.getElementById('ckSubmitBtn').textContent = isAr ? 'شراء وتأكيد الطلب' : 'Place Order';
+  document.getElementById('ckClearBtn').textContent = isAr ? 'مسح السلة' : 'Clear Cart';
+  document.getElementById('okTitle').textContent = isAr ? '✅ تم تسجيل طلبك بنجاح!' : '✅ Order Placed Successfully!';
+  document.getElementById('okNumL').textContent = isAr ? 'رقم الطلب:' : 'Order #:';
 
   renderHomeCats(); renderOffers(); renderNewProducts(); renderSidebar(); renderStoreProducts(); renderReviews(); updateCartUI();
 }
@@ -889,12 +1050,12 @@ async function openEditor() {
     const { data } = await sb.from('orders').select('*').order('created_at', { ascending: false });
     if (data) state.orders = data;
   }
-  renderAdminOrders(); renderAdminProducts(); renderAdminOffers(); loadSettingsForm();
+  renderAdminOrders(); renderAdminProducts(); renderAdminOffers(); renderAdminBanners(); loadSettingsForm();
 }
 
 function closeModal(id) { document.getElementById(id).classList.remove('open'); }
 function switchEditorTab(tab, btn) {
-  ['orders', 'products', 'offers', 'settings'].forEach(t => document.getElementById('ed-' + t).style.display = t === tab ? 'block' : 'none');
+  ['orders', 'products', 'offers', 'banners', 'settings'].forEach(t => document.getElementById('ed-' + t).style.display = t === tab ? 'block' : 'none');
   btn.parentElement.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
 }
@@ -910,6 +1071,139 @@ function setOrderFilter(f, btn) {
   btn.classList.add('active');
   renderAdminOrders();
 }
+
+function renderHeroSlider() {
+  const isAr = lang === 'ar';
+  const activeBanners = state.banners.filter(b => b.active !== false);
+  const slides = activeBanners.length ? activeBanners : [{
+    tagAr: '', tagEn: '',
+    titleAr: isAr ? `أهلاً بكم في ${state.settings.nameAr}` : `Welcome to ${state.settings.nameEn}`,
+    titleEn: `Welcome to ${state.settings.nameEn}`,
+    subAr: state.settings.infoAr, subEn: state.settings.infoEn,
+    btnAr: 'تصفح المتجر', btnEn: 'Shop Now', img: ''
+  }];
+  if (heroSlideIndex >= slides.length) heroSlideIndex = 0;
+
+  document.getElementById('heroSlidesContainer').innerHTML = slides.map((b, i) => {
+    const bgStyle = b.img ? `style="background-image:url('${b.img}')"` : '';
+    const tag = isAr ? (b.tagAr || b.tagEn) : (b.tagEn || b.tagAr);
+    const title = isAr ? (b.titleAr || b.titleEn) : (b.titleEn || b.titleAr);
+    const sub = isAr ? (b.subAr || b.subEn) : (b.subEn || b.subAr);
+    const btn = isAr ? (b.btnAr || 'تصفح المتجر') : (b.btnEn || 'Shop Now');
+    return `
+      <div class="hero-slide ${i === heroSlideIndex ? 'active' : ''}" ${bgStyle}>
+        <div class="hero-slide-content">
+          ${tag ? `<div class="hero-kicker">${tag}</div>` : ''}
+          <h1>${title}</h1>
+          <p>${sub}</p>
+          <button class="btn-light" onclick="showView('store')">${btn}</button>
+        </div>
+      </div>`;
+  }).join('');
+
+  document.getElementById('heroDotsContainer').innerHTML = slides.length > 1
+    ? slides.map((_, i) => `<button class="hero-dot ${i === heroSlideIndex ? 'active' : ''}" onclick="goToHeroSlide(${i})"></button>`).join('')
+    : '';
+
+  clearInterval(heroTimer);
+  if (slides.length > 1) {
+    heroTimer = setInterval(() => { heroSlideIndex = (heroSlideIndex + 1) % slides.length; renderHeroSlider(); }, 5000);
+  }
+}
+function goToHeroSlide(i) { heroSlideIndex = i; renderHeroSlider(); }
+function prevHeroSlide() {
+  const slides = state.banners.filter(b => b.active !== false);
+  if (!slides.length) return;
+  heroSlideIndex = (heroSlideIndex - 1 + slides.length) % slides.length;
+  renderHeroSlider();
+}
+function nextHeroSlide() {
+  const slides = state.banners.filter(b => b.active !== false);
+  if (!slides.length) return;
+  heroSlideIndex = (heroSlideIndex + 1) % slides.length;
+  renderHeroSlider();
+}
+
+function renderAdminBanners() {
+  document.getElementById('adminBannersList').innerHTML = state.banners.map(b => `
+    <div class="admin-item">
+      <div>
+        <strong>${b.titleAr || b.titleEn}</strong>
+        <small style="opacity:0.75;"> — ترتيب: ${b.sortOrder ?? 1} | ${b.active !== false ? 'مفعل' : 'مخفي'}</small>
+      </div>
+      <div style="display:flex; gap:6px;">
+        <button class="btn-outline" onclick="editBanner('${b.id}')">تعديل</button>
+        <button class="btn-danger" onclick="delBanner('${b.id}')">حذف</button>
+      </div>
+    </div>`).join('');
+}
+function editBanner(id) {
+  const b = state.banners.find(x => String(x.id) === String(id));
+  if (!b) return;
+  document.getElementById('editBannerId').value = String(b.id).startsWith('default-') ? '' : b.id;
+  document.getElementById('bTagAr').value = b.tagAr || '';
+  document.getElementById('bTagEn').value = b.tagEn || '';
+  document.getElementById('bTitleAr').value = b.titleAr || '';
+  document.getElementById('bTitleEn').value = b.titleEn || '';
+  document.getElementById('bSubAr').value = b.subAr || '';
+  document.getElementById('bSubEn').value = b.subEn || '';
+  document.getElementById('bBtnAr').value = b.btnAr || '';
+  document.getElementById('bBtnEn').value = b.btnEn || '';
+  document.getElementById('bImg').value = b.img || '';
+  document.getElementById('bSort').value = b.sortOrder ?? 1;
+  document.getElementById('bActive').value = String(b.active !== false);
+}
+function resetBannerForm() {
+  document.getElementById('editBannerId').value = '';
+  ['bTagAr','bTagEn','bTitleAr','bTitleEn','bSubAr','bSubEn','bBtnAr','bBtnEn','bImg','bImgFile'].forEach(i => document.getElementById(i).value = '');
+  document.getElementById('bSort').value = '1';
+  document.getElementById('bActive').value = 'true';
+}
+async function saveBanner() {
+  const idVal = document.getElementById('editBannerId').value;
+  let imgUrl = document.getElementById('bImg').value.trim();
+  const file = document.getElementById('bImgFile').files[0];
+  if (file && isConfigured) {
+    const fileName = `banner_${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '')}`;
+    const { error: upErr } = await sb.storage.from(IMAGE_BUCKET).upload(fileName, file, { upsert: true });
+    if (upErr) { showToast('فشل رفع صورة البنر: ' + upErr.message); return; }
+    imgUrl = sb.storage.from(IMAGE_BUCKET).getPublicUrl(fileName).data.publicUrl;
+  }
+  const payload = {
+    tag_ar: document.getElementById('bTagAr').value.trim(),
+    tag_en: document.getElementById('bTagEn').value.trim(),
+    title_ar: document.getElementById('bTitleAr').value.trim(),
+    title_en: document.getElementById('bTitleEn').value.trim() || document.getElementById('bTitleAr').value.trim(),
+    sub_ar: document.getElementById('bSubAr').value.trim(),
+    sub_en: document.getElementById('bSubEn').value.trim() || document.getElementById('bSubAr').value.trim(),
+    btn_ar: document.getElementById('bBtnAr').value.trim() || 'تصفح المتجر',
+    btn_en: document.getElementById('bBtnEn').value.trim() || 'Shop Now',
+    img_url: imgUrl,
+    sort_order: Number(document.getElementById('bSort').value) || 1,
+    active: document.getElementById('bActive').value === 'true'
+  };
+  if (!payload.title_ar && !payload.title_en) { showToast('برجاء إدخال عنوان البنر'); return; }
+  if (isConfigured) {
+    const res = idVal
+      ? await sb.from('hero_banners').update(payload).eq('id', Number(idVal))
+      : await sb.from('hero_banners').insert(payload);
+    if (res.error) { showToast('خطأ في حفظ البنر: ' + res.error.message); return; }
+  }
+  resetBannerForm();
+  await loadPublicData();
+  renderAdminBanners();
+  showToast('تم حفظ البنر بنجاح');
+}
+async function delBanner(id) {
+  if (isConfigured && !String(id).startsWith('default-')) {
+    const { error } = await sb.from('hero_banners').delete().eq('id', Number(id));
+    if (error) { showToast('خطأ في الحذف: ' + error.message); return; }
+  }
+  state.banners = state.banners.filter(x => String(x.id) !== String(id));
+  renderAdminBanners();
+  renderHeroSlider();
+}
+
 function renderAdminOrders() {
   const now = new Date();
   const filtered = state.orders.filter(o => {

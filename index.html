@@ -626,12 +626,12 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const isConfigured = SUPABASE_URL.includes('.supabase.co') && !SUPABASE_ANON_KEY.includes('PASTE_YOUR_FULL_PUBLISHABLE_KEY_HERE');
 
 const categories = [
-  { id: 'nuts', ar: 'المكسرات', en: 'Nuts', icon: '🥜' },
-  { id: 'seeds', ar: 'اللب والتسالي', en: 'Seeds & Snacks', icon: '🌻' },
-  { id: 'snacks', ar: 'المقرمشات', en: 'Crackers & Corn', icon: '🍿' },
-  { id: 'honey', ar: 'العسل', en: 'Honey', icon: '🍯' },
-  { id: 'chocolate', ar: 'الشوكولاتة', en: 'Chocolate', icon: '🍫' },
-  { id: 'sweets', ar: 'الحلويات', en: 'Sweets', icon: '🍬' }
+  { id: 'nuts',      ar: 'المكسرات',      en: 'Nuts',             icon: 'assets/cats/cat-nuts.png' },
+  { id: 'seeds',     ar: 'اللب والتسالي', en: 'Seeds & Snacks',   icon: 'assets/cats/cat-seeds.png' },
+  { id: 'snacks',    ar: 'المقرمشات',    en: 'Crackers & Corn',  icon: 'assets/cats/cat-snacks.png' },
+  { id: 'honey',     ar: 'العسل',         en: 'Honey',            icon: 'assets/cats/cat-honey.png' },
+  { id: 'chocolate', ar: 'الشوكولاتة',    en: 'Chocolate',        icon: 'assets/cats/cat-chocolate.png' },
+  { id: 'sweets',    ar: 'الحلويات',      en: 'Sweets',           icon: 'assets/cats/cat-sweets.png' }
 ];
 
 let state = {

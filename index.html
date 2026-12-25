@@ -1387,6 +1387,16 @@ function showToast(msg) {
 }
 
 loadPublicData();
+  function autoCalcFromKg(kgValue) {
+  const kg = parseFloat(kgValue);
+  if (isNaN(kg) || kg <= 0) return;
+
+  // حساب كل وزن تلقائيًا من سعر الكيلو مع تقريب لأقرب رقم صحيح
+  document.getElementById('pPrice100').value = Math.round(kg * 0.1);
+  document.getElementById('pPrice150').value = Math.round(kg * 0.15);
+  document.getElementById('pPrice250').value = Math.round(kg * 0.25);
+  document.getElementById('pPrice500').value = Math.round(kg * 0.5);
+}
 </script>
 </body>
 </html>

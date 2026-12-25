@@ -1276,10 +1276,14 @@ function editProd(id) {
   document.getElementById('pImg').value = prod.img || '';
 
   const modal = document.querySelector('#editorOverlay .modal');
-  if (modal) modal.scrollTo({ top: 0, behavior: 'smooth' });
   const heading = document.getElementById('prodFormHeading');
-  if (heading) heading.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  document.getElementById('pNameAr').focus();
+
+  requestAnimationFrame(() => {
+    if (modal) modal.scrollTop = 0;
+    if (heading) heading.scrollIntoView({ behavior: 'auto', block: 'nearest' });
+    const nameInput = document.getElementById('pNameAr');
+    if (nameInput) nameInput.focus({ preventScroll: true });
+  });
 }
 async function saveProduct() {
   const idVal = document.getElementById('editProdId').value;

@@ -834,11 +834,18 @@ function renderAll() {
 }
 
 function renderHomeCats() {
-  document.getElementById('homeCatsGrid').innerHTML = categories.map(c => `
+  document.getElementById('homeCatsGrid').innerHTML = categories.map(c => {
+  const label = lang === 'ar' ? c.ar : c.en;
+  const isImg = typeof c.icon === 'string' && (/^(https?:\/\/|\.?\/|assets\/)/i.test(c.icon) || /\.(png|jpe?g|webp|gif)(\?.*)?$/i.test(c.icon));
+  const iconHtml = isImg
+    ? `<img src="${c.icon}" alt="${label}" class="cat-icon-img" loading="lazy">`
+    : c.icon;
+  return `
     <div class="cat-icon-card" onclick="activeCat='${c.id}'; activeSub='all'; showView('store');">
-      <span class="icon">${c.icon}</span><span class="label">${lang === 'ar' ? c.ar : c.en}</span>
-    </div>`).join('');
-}
+      <span class="icon">${iconHtml}</span><span class="label">${label}</span>
+    </div>
+  `;
+}).join('');
 
 function renderOffers() {
   document.getElementById('homeOffersGrid').innerHTML = state.offers.map(o => {

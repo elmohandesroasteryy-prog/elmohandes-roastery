@@ -72,7 +72,6 @@
     .view-section { display: none; max-width: 1280px; margin: 24px auto; padding: 0 20px; }
     .view-section.active { display: block; }
 
-    
     .hero-banner-wrap {
       position: relative;
       border-radius: 20px;
@@ -259,6 +258,7 @@
     .modal {
       background: var(--color-1); color: var(--color-5); width: 100%; max-width: 920px;
       max-height: 92vh; overflow-y: auto; border-radius: 16px; padding: 22px; box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+      scroll-behavior: smooth;
     }
     .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; border-bottom: 1px solid var(--color-2); padding-bottom: 10px; }
     .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
@@ -508,7 +508,7 @@
 
     <!-- Products Tab -->
     <div id="ed-products" style="display:none;">
-      <h4 style="margin-bottom:8px;">إضافة / تعديل منتج</h4>
+      <h4 id="prodFormHeading" style="margin-bottom:8px;">إضافة / تعديل منتج</h4>
       <input type="hidden" id="editProdId" />
       <div class="form-grid">
         <div class="form-group"><label>القسم الرئيسي</label>
@@ -534,11 +534,12 @@
           </select>
         </div>
         <div class="form-group" id="fPriceSingle" style="display:none;"><label>سعر الوحدة (ج.م)</label><input type="number" id="pPriceSingle" /></div>
-        <div class="form-group fWeight"><label>سعر 100 جم</label><input type="number" id="pPrice100" /></div>
-        <div class="form-group fWeight"><label>سعر 150 جم</label><input type="number" id="pPrice150" /></div>
-        <div class="form-group fWeight"><label>سعر 250 جم</label><input type="number" id="pPrice250" /></div>
-        <div class="form-group fWeight"><label>سعر 500 جم</label><input type="number" id="pPrice500" /></div>
-<div class="form-group fWeight"><label>سعر 1000 جم (الكيلو)</label><input type="number" id="pPrice1000" oninput="autoCalcFromKg(this.value)" /></div>        <div class="form-group"><label>الحالة</label>
+        <div class="form-group fWeight"><label>سعر 100 جم</label><input type="number" id="pPrice100" step="any" /></div>
+        <div class="form-group fWeight"><label>سعر 150 جم</label><input type="number" id="pPrice150" step="any" /></div>
+        <div class="form-group fWeight"><label>سعر 250 جم</label><input type="number" id="pPrice250" step="any" /></div>
+        <div class="form-group fWeight"><label>سعر 500 جم</label><input type="number" id="pPrice500" step="any" /></div>
+        <div class="form-group fWeight"><label>سعر 1000 جم (الكيلو)</label><input type="number" id="pPrice1000" step="any" oninput="window.autoCalcFromKg(this.value)" /></div>
+        <div class="form-group"><label>الحالة</label>
           <select id="pStock"><option value="true">متوفر</option><option value="false">نفذت الكمية</option></select>
         </div>
         <div class="form-group"><label>منتج جديد؟</label>
@@ -1251,6 +1252,7 @@ async function toggleStock(id) {
 }
 function editProd(id) {
   const prod = state.products.find(x => x.id === id);
+  if (!prod) return;
   document.getElementById('editProdId').value = prod.id;
   document.getElementById('pCat').value = prod.cat;
   document.getElementById('pSub').value = prod.sub;
@@ -1272,6 +1274,12 @@ function editProd(id) {
   document.getElementById('pStock').value = String(prod.inStock);
   document.getElementById('pIsNew').value = String(!!prod.isNew);
   document.getElementById('pImg').value = prod.img || '';
+
+  const modal = document.querySelector('#editorOverlay .modal');
+  if (modal) modal.scrollTo({ top: 0, behavior: 'smooth' });
+  const heading = document.getElementById('prodFormHeading');
+  if (heading) heading.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  document.getElementById('pNameAr').focus();
 }
 async function saveProduct() {
   const idVal = document.getElementById('editProdId').value;
@@ -1386,17 +1394,26 @@ function showToast(msg) {
   setTimeout(() => t.classList.remove('show'), 2500);
 }
 
-loadPublicData();
-  function autoCalcFromKg(kgValue) {
-  const kg = parseFloat(kgValue);
-  if (isNaN(kg) || kg <= 0) return;
+window.autoCalcFromKg = function (kgValue) {
+  const raw = String(kgValue ?? '').trim();
+  const kg = parseFloat(raw);
+  const ids = ['pPrice100', 'pPrice150', 'pPrice250', 'pPrice500'];
 
-  // حساب كل وزن تلقائيًا من سعر الكيلو مع تقريب لأقرب رقم صحيح
+  if (!raw || Number.isNaN(kg) || kg <= 0) {
+    ids.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.value = '';
+    });
+    return;
+  }
+
   document.getElementById('pPrice100').value = Math.round(kg * 0.1);
   document.getElementById('pPrice150').value = Math.round(kg * 0.15);
   document.getElementById('pPrice250').value = Math.round(kg * 0.25);
   document.getElementById('pPrice500').value = Math.round(kg * 0.5);
-}
+};
+
+loadPublicData();
 </script>
 </body>
 </html>

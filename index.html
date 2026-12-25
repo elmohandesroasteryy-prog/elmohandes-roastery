@@ -72,6 +72,7 @@
     .view-section { display: none; max-width: 1280px; margin: 24px auto; padding: 0 20px; }
     .view-section.active { display: block; }
 
+    
     .hero-banner-wrap {
       position: relative;
       border-radius: 20px;
@@ -258,7 +259,6 @@
     .modal {
       background: var(--color-1); color: var(--color-5); width: 100%; max-width: 920px;
       max-height: 92vh; overflow-y: auto; border-radius: 16px; padding: 22px; box-shadow: 0 20px 50px rgba(0,0,0,0.3);
-      scroll-behavior: smooth;
     }
     .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; border-bottom: 1px solid var(--color-2); padding-bottom: 10px; }
     .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
@@ -508,7 +508,7 @@
 
     <!-- Products Tab -->
     <div id="ed-products" style="display:none;">
-      <h4 id="prodFormHeading" style="margin-bottom:8px;">إضافة / تعديل منتج</h4>
+      <h4 style="margin-bottom:8px;">إضافة / تعديل منتج</h4>
       <input type="hidden" id="editProdId" />
       <div class="form-grid">
         <div class="form-group"><label>القسم الرئيسي</label>
@@ -534,11 +534,11 @@
           </select>
         </div>
         <div class="form-group" id="fPriceSingle" style="display:none;"><label>سعر الوحدة (ج.م)</label><input type="number" id="pPriceSingle" /></div>
-        <div class="form-group fWeight"><label>سعر 100 جم</label><input type="number" id="pPrice100" step="any" /></div>
-        <div class="form-group fWeight"><label>سعر 150 جم</label><input type="number" id="pPrice150" step="any" /></div>
-        <div class="form-group fWeight"><label>سعر 250 جم</label><input type="number" id="pPrice250" step="any" /></div>
-        <div class="form-group fWeight"><label>سعر 500 جم</label><input type="number" id="pPrice500" step="any" /></div>
-        <div class="form-group fWeight"><label>سعر 1000 جم (الكيلو)</label><input type="number" id="pPrice1000" step="any" oninput="window.autoCalcFromKg(this.value)" /></div>
+        <div class="form-group fWeight"><label>سعر 100 جم</label><input type="number" id="pPrice100" /></div>
+        <div class="form-group fWeight"><label>سعر 150 جم</label><input type="number" id="pPrice150" /></div>
+        <div class="form-group fWeight"><label>سعر 250 جم</label><input type="number" id="pPrice250" /></div>
+        <div class="form-group fWeight"><label>سعر 500 جم</label><input type="number" id="pPrice500" /></div>
+        <div class="form-group fWeight"><label>سعر 1000 جم</label><input type="number" id="pPrice1000" /></div>
         <div class="form-group"><label>الحالة</label>
           <select id="pStock"><option value="true">متوفر</option><option value="false">نفذت الكمية</option></select>
         </div>
@@ -626,12 +626,12 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const isConfigured = SUPABASE_URL.includes('.supabase.co') && !SUPABASE_ANON_KEY.includes('PASTE_YOUR_FULL_PUBLISHABLE_KEY_HERE');
 
 const categories = [
-  { id: 'nuts',      ar: 'المكسرات',      en: 'Nuts',             icon: 'assets/cats/cat-nuts.png' },
-  { id: 'seeds',     ar: 'اللب والتسالي', en: 'Seeds & Snacks',   icon: 'assets/cats/cat-seeds.png' },
-  { id: 'snacks',    ar: 'المقرمشات',    en: 'Crackers & Corn',  icon: 'assets/cats/cat-snacks.png' },
-  { id: 'honey',     ar: 'العسل',         en: 'Honey',            icon: 'assets/cats/cat-honey.png' },
-  { id: 'chocolate', ar: 'الشوكولاتة',    en: 'Chocolate',        icon: 'assets/cats/cat-chocolate.png' },
-  { id: 'sweets',    ar: 'الحلويات',      en: 'Sweets',           icon: 'assets/cats/cat-sweets.png' }
+  { id: 'nuts', ar: 'المكسرات', en: 'Nuts', icon: '🥜' },
+  { id: 'seeds', ar: 'اللب والتسالي', en: 'Seeds & Snacks', icon: '🌻' },
+  { id: 'snacks', ar: 'المقرمشات', en: 'Crackers & Corn', icon: '🍿' },
+  { id: 'honey', ar: 'العسل', en: 'Honey', icon: '🍯' },
+  { id: 'chocolate', ar: 'الشوكولاتة', en: 'Chocolate', icon: '🍫' },
+  { id: 'sweets', ar: 'الحلويات', en: 'Sweets', icon: '🍬' }
 ];
 
 let state = {
@@ -835,9 +835,10 @@ function renderAll() {
 
 function renderHomeCats() {
   document.getElementById('homeCatsGrid').innerHTML = categories.map(c => `
-  <div class="cat-icon-card" onclick="activeCat='${c.id}'; activeSub='all'; showView('store');">
-    <span class="icon">${c.icon}</span><span class="label">${lang === 'ar' ? c.ar : c.en}</span>
-  </div>`).join('');
+    <div class="cat-icon-card" onclick="activeCat='${c.id}'; activeSub='all'; showView('store');">
+      <span class="icon">${c.icon}</span><span class="label">${lang === 'ar' ? c.ar : c.en}</span>
+    </div>`).join('');
+}
 
 function renderOffers() {
   document.getElementById('homeOffersGrid').innerHTML = state.offers.map(o => {
@@ -1251,7 +1252,6 @@ async function toggleStock(id) {
 }
 function editProd(id) {
   const prod = state.products.find(x => x.id === id);
-  if (!prod) return;
   document.getElementById('editProdId').value = prod.id;
   document.getElementById('pCat').value = prod.cat;
   document.getElementById('pSub').value = prod.sub;
@@ -1273,16 +1273,6 @@ function editProd(id) {
   document.getElementById('pStock').value = String(prod.inStock);
   document.getElementById('pIsNew').value = String(!!prod.isNew);
   document.getElementById('pImg').value = prod.img || '';
-
-  const modal = document.querySelector('#editorOverlay .modal');
-  const heading = document.getElementById('prodFormHeading');
-
-  requestAnimationFrame(() => {
-    if (modal) modal.scrollTop = 0;
-    if (heading) heading.scrollIntoView({ behavior: 'auto', block: 'nearest' });
-    const nameInput = document.getElementById('pNameAr');
-    if (nameInput) nameInput.focus({ preventScroll: true });
-  });
 }
 async function saveProduct() {
   const idVal = document.getElementById('editProdId').value;
@@ -1396,25 +1386,6 @@ function showToast(msg) {
   t.textContent = msg; t.classList.add('show');
   setTimeout(() => t.classList.remove('show'), 2500);
 }
-
-window.autoCalcFromKg = function (kgValue) {
-  const raw = String(kgValue ?? '').trim();
-  const kg = parseFloat(raw);
-  const ids = ['pPrice100', 'pPrice150', 'pPrice250', 'pPrice500'];
-
-  if (!raw || Number.isNaN(kg) || kg <= 0) {
-    ids.forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) el.value = '';
-    });
-    return;
-  }
-
-  document.getElementById('pPrice100').value = Math.round(kg * 0.1);
-  document.getElementById('pPrice150').value = Math.round(kg * 0.15);
-  document.getElementById('pPrice250').value = Math.round(kg * 0.25);
-  document.getElementById('pPrice500').value = Math.round(kg * 0.5);
-};
 
 loadPublicData();
 </script>

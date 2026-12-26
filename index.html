@@ -1019,11 +1019,11 @@ function renderStoreProducts() {
   const isAr = lang === 'ar';
   const q = (typeof searchQuery === 'string' ? searchQuery.trim().toLowerCase() : '');
   const list = state.products.filter(function (x) {
-    const cat0k = (activeCat === 'all' || x.cat === activeCat);
-    const sub0k = (activeSub === 'all' || x.sub === activeSub);
-    if (!cat0k || !sub0k) return false;
+    const catOk = (activeCat === 'all' || x.cat === activeCat);
+    const subOk = (activeSub === 'all' || x.sub === activeSub);
+    if (!catOk || !subOk) return false;
     if (!q) return true;
-    const matchedCat = typeof categories !== 'undefined'
+    const matchedCat = (typeof categories !== 'undefined' && Array.isArray(categories))
       ? categories.find(function (c) { return c.id === x.cat; })
       : null;
     const hay = [
@@ -1033,7 +1033,9 @@ function renderStoreProducts() {
     ].filter(Boolean).join(' ').toLowerCase();
     return hay.includes(q);
   });
-  const activeCatObj = categories.find(function (c) { return c.id === activeCat; });
+  const activeCatObj = (typeof categories !== 'undefined' && Array.isArray(categories))
+    ? categories.find(function (c) { return c.id === activeCat; })
+    : null;
   const baseTitle = activeCatObj
     ? (isAr ? activeCatObj.ar : activeCatObj.en) + (activeSub !== 'all' ? ' - ' + activeSub : '')
     : (isAr ? 'جميع المنتجات' : 'All Products');

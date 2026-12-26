@@ -1017,18 +1017,29 @@ function renderSidebar() {
 
 function renderStoreProducts() {
   const isAr = lang === 'ar';
-const q = (typeof searchQuery === 'string' ? searchQuery.trim().toLowerCase() : '');
-const list = state.products.filter(x => {
-  const catOk = (activeCat === 'all' || x.cat === activeCat);
-  const subOk = (activeSub === 'all' || x.sub === activeSub);
-  if (!q) return catOk && subOk;
-  const catObj = typeof categories !== 'undefined' ? categories.find(c => c.id === x.cat) : null;
-  const hay = [x.nameAr, x.nameEn, x.descAr, x.descEn, x.sub, x.cat, catObj?.ar, catObj?.en]
-    .filter(Boolean).join(' ').toLowerCase();
-  return hay.includes(q);
-});  const catObj = categories.find(c => c.id === activeCat);
-  document.getElementById('storeCurrentTitle').textContent = catObj ? ((isAr ? catObj.ar : catObj.en) + (activeSub !== 'all' ? ' — ' + activeSub : '')) : (isAr ? 'جميع المنتجات' : 'All Products');
-  document.getElementById('storeProductsGrid').innerHTML = list.map(productCardHtml).join('') || `<p>${isAr ? 'لا توجد منتجات حالياً.' : 'No products found.'}</p>`;
+  const q = (typeof searchQuery === 'string' ? searchQuery.trim().toLowerCase() : '');
+  const list = state.products.filter(function (x) {
+    const cat0k = (activeCat === 'all' || x.cat === activeCat);
+    const sub0k = (activeSub === 'all' || x.sub === activeSub);
+    if (!cat0k || !sub0k) return false;
+    if (!q) return true;
+    const matchedCat = typeof categories !== 'undefined'
+      ? categories.find(function (c) { return c.id === x.cat; })
+      : null;
+    const hay = [
+      x.nameAr, x.nameEn, x.descAr, x.descEn, x.sub, x.cat,
+      matchedCat ? matchedCat.ar : '',
+      matchedCat ? matchedCat.en : ''
+    ].filter(Boolean).join(' ').toLowerCase();
+    return hay.includes(q);
+  });
+  const activeCatObj = categories.find(function (c) { return c.id === activeCat; });
+  const baseTitle = activeCatObj
+    ? (isAr ? activeCatObj.ar : activeCatObj.en) + (activeSub !== 'all' ? ' - ' + activeSub : '')
+    : (isAr ? 'جميع المنتجات' : 'All Products');
+  document.getElementById('storeCurrentTitle').textContent = q ? baseTitle + ' — ' + q : baseTitle;
+  document.getElementById('storeProductsGrid').innerHTML =
+    list.map(productCardHtml).join('') || '<p>' + (isAr ? 'لا توجد منتجات حالياً.' : 'No products found.') + '</p>';
 }
 
 function addToCartFromCard(btn, id) {

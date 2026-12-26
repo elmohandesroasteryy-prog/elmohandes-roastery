@@ -1503,8 +1503,7 @@ async function saveSettings() {
   };
   if (isConfigured) await sb.from('settings').update(payload).eq('id', 1);
   await loadPublicData();
-  showToast('تم حفظ الإعدادات بنجاح');
-}
+showToast('تم حفظ الإعدادات بنجاح');}
 function showToast(msg) {
   const t = document.getElementById('toast');
   t.textContent = msg; t.classList.add('show');

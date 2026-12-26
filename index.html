@@ -19,6 +19,7 @@
       --shadow: 0 6px 20px rgba(52, 78, 65, 0.08);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body, .view-section, .store-layout { overflow-x: clip; }
     body {
       background: var(--color-1); color: var(--color-5); line-height: 1.6;
       font-family: 'Cairo', 'Plus Jakarta Sans', sans-serif;
@@ -365,6 +366,31 @@
       font-size: 14px;
       cursor: pointer;
       color: #555;
+    }
+    @media (max-width: 820px) {
+      /* header: keep every tab label whole, wrap tabs instead of cutting them */
+      .nav-inner { justify-content: center; }
+      .nav-tabs { flex-wrap: wrap; justify-content: center; gap: 6px; overflow-x: visible; max-width: 100%; }
+      .nav-tab { flex-shrink: 1; white-space: nowrap; font-size: 0.82rem; padding: 6px 9px; }
+
+      /* sidebar category labels: wrap, never cut */
+      .side-cat-btn > span:first-child { min-width: 0; white-space: normal; overflow-wrap: anywhere; font-size: 0.92rem; }
+
+      /* product grid: two equal columns that never stretch */
+      .products-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .card { min-width: 0; max-width: 100%; height: 100%; }
+      .card-img { height: 140px; }
+      .card-img img { height: 140px; max-width: 100%; object-fit: cover; }
+      .card-body { min-width: 0; padding: 10px; gap: 6px; }
+      .card-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.92rem; }
+      .card-desc {
+        min-height: 0; font-size: 0.78rem; overflow: hidden; text-overflow: ellipsis;
+        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+      }
+      .weight-row { flex-wrap: wrap; min-width: 0; }
+      .weight-row select, .fixed-unit { min-width: 0; width: 100%; font-size: 0.8rem; padding: 5px 6px; }
+      .card-price { font-size: 0.95rem; white-space: normal; }
+      .card-body > .btn-primary { margin-top: auto; width: 100%; font-size: 0.85rem; padding: 8px 6px; }
     }
   </style>
 </head>

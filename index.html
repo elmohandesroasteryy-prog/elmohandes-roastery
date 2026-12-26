@@ -714,7 +714,42 @@ const categories = [
 { id: 'chocolate', ar: 'الشوكولاتة', en: 'Chocolate', icon: '🍫', img: 'https://oxgxbfhbjtkswderccnh.supabase.co/storage/v1/object/public/product-images/cat-chocolate.png' },
 { id: 'sweets', ar: 'الحلويات', en: 'Sweets', icon: '🍬', img: 'https://oxgxbfhbjtkswderccnh.supabase.co/storage/v1/object/public/product-images/cat-sweets.png' }
 ];
-  
+  let searchQuery = '';
+
+function refreshProductsView() {
+  const candidates = ['renderStoreProducts', 'renderProducts', 'renderStore', 'renderHomeCats'];
+  for (const fnName of candidates) {
+    if (typeof window[fnName] === 'function') {
+      window[fnName]();
+    }
+  }
+}
+
+window.toggleProductSearch = function () {
+  const bar = document.getElementById('productSearchBar');
+  const input = document.getElementById('productSearchInput');
+  if (!bar) return;
+
+  const isHidden = bar.style.display === 'none' || getComputedStyle(bar).display === 'none';
+  bar.style.display = isHidden ? 'flex' : 'none';
+
+  if (isHidden) {
+    if (typeof window.showView === 'function') window.showView('store');
+    setTimeout(() => input && input.focus(), 50);
+  }
+};
+
+window.handleProductSearch = function (val) {
+  searchQuery = (val || '').trim().toLowerCase();
+  refreshProductsView();
+};
+
+window.clearProductSearch = function () {
+  const input = document.getElementById('productSearchInput');
+  if (input) input.value = '';
+  searchQuery = '';
+  refreshProductsView();
+};
 let state = {
   settings: {
     nameAr: 'محمصة المهندس', nameEn: 'Al-Mohandes Roastery',

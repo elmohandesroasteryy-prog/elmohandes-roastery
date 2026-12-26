@@ -1017,8 +1017,16 @@ function renderSidebar() {
 
 function renderStoreProducts() {
   const isAr = lang === 'ar';
-  const list = state.products.filter(x => (activeCat === 'all' || x.cat === activeCat) && (activeSub === 'all' || x.sub === activeSub));
-  const catObj = categories.find(c => c.id === activeCat);
+const q = (typeof searchQuery === 'string' ? searchQuery.trim().toLowerCase() : '');
+const list = state.products.filter(x => {
+  const catOk = (activeCat === 'all' || x.cat === activeCat);
+  const subOk = (activeSub === 'all' || x.sub === activeSub);
+  if (!q) return catOk && subOk;
+  const catObj = typeof categories !== 'undefined' ? categories.find(c => c.id === x.cat) : null;
+  const hay = [x.nameAr, x.nameEn, x.descAr, x.descEn, x.sub, x.cat, catObj?.ar, catObj?.en]
+    .filter(Boolean).join(' ').toLowerCase();
+  return hay.includes(q);
+});  const catObj = categories.find(c => c.id === activeCat);
   document.getElementById('storeCurrentTitle').textContent = catObj ? ((isAr ? catObj.ar : catObj.en) + (activeSub !== 'all' ? ' — ' + activeSub : '')) : (isAr ? 'جميع المنتجات' : 'All Products');
   document.getElementById('storeProductsGrid').innerHTML = list.map(productCardHtml).join('') || `<p>${isAr ? 'لا توجد منتجات حالياً.' : 'No products found.'}</p>`;
 }

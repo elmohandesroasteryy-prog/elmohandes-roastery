@@ -693,26 +693,15 @@ const categories = [
 { id: 'chocolate', ar: 'الشوكولاتة', en: 'Chocolate', icon: '🍫', img: 'https://oxgxbfhbjtkswderccnh.supabase.co/storage/v1/object/public/product-images/cat-chocolate.png' },
 { id: 'sweets', ar: 'الحلويات', en: 'Sweets', icon: '🍬', img: 'https://oxgxbfhbjtkswderccnh.supabase.co/storage/v1/object/public/product-images/cat-sweets.png' }
 ];
-  let searchQuery = '';
-
-function refreshProductsView() {
-  const candidates = ['renderStoreProducts', 'renderProducts', 'renderStore', 'renderHomeCats'];
-  for (const fnName of candidates) {
-    if (typeof window[fnName] === 'function') {
-      window[fnName]();
-    }
-  }
-}
+let searchQuery = '';
 
 window.toggleProductSearch = function () {
   const bar = document.getElementById('productSearchBar');
   const input = document.getElementById('productSearchInput');
   if (!bar) return;
-
-  const isHidden = bar.style.display === 'none' || getComputedStyle(bar).display === 'none';
-  bar.style.display = isHidden ? 'flex' : 'none';
-
-  if (isHidden) {
+  const hidden = bar.style.display === 'none' || !bar.style.display;
+  bar.style.display = hidden ? 'flex' : 'none';
+  if (hidden) {
     if (typeof window.showView === 'function') window.showView('store');
     setTimeout(() => input && input.focus(), 50);
   }
@@ -720,14 +709,15 @@ window.toggleProductSearch = function () {
 
 window.handleProductSearch = function (val) {
   searchQuery = (val || '').trim().toLowerCase();
-  refreshProductsView();
+  if (typeof window.renderStoreProducts === 'function') window.renderStoreProducts();
+  else if (typeof window.renderProducts === 'function') window.renderProducts();
 };
 
 window.clearProductSearch = function () {
   const input = document.getElementById('productSearchInput');
   if (input) input.value = '';
   searchQuery = '';
-  refreshProductsView();
+  window.handleProductSearch('');
 };
 let state = {
   settings: {

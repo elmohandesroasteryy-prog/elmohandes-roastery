@@ -711,7 +711,16 @@ window.clearProductSearch = function () {
   const input = document.getElementById('productSearchInput');
   if (input) input.value = '';
   searchQuery = '';
-  window.handleProductSearch('');
+ window.handleProductSearch = function (val) {
+  searchQuery = (val || '').trim().toLowerCase();
+  if (searchQuery && typeof window.showView === 'function') {
+    window.showView('store');
+  }
+  if (typeof window.renderStoreProducts === 'function') {
+    window.renderStoreProducts();
+  } else if (typeof window.renderProducts === 'function') {
+    window.renderProducts();
+  }
 };
 let state = {
   settings: {

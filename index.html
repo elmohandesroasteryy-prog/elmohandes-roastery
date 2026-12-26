@@ -240,6 +240,19 @@
     .side-cat-img { width: 22px; height: 22px; object-fit: contain; vertical-align: middle; margin-inline-end: 4px; }
     .side-sub-btn:hover, .side-sub-btn.active { background: var(--color-2); color: var(--color-4); font-weight: 700; }
 
+    .side-cat-toggle { display: inline-block; padding: 0 6px; transition: transform 0.2s; cursor: pointer; }
+    .side-cat-toggle.open { transform: rotate(180deg); }
+    .subcat-bar { display: none; }
+    .subcat-pill {
+      flex-shrink: 0; padding: 6px 14px; border-radius: 99px; border: 1px solid var(--color-3);
+      background: #fff; color: var(--color-5); font-weight: 700; font-size: 0.88rem; cursor: pointer; white-space: nowrap;
+    }
+    .subcat-pill.active { background: var(--color-5); color: #fff; border-color: var(--color-5); }
+    @media (max-width: 820px) {
+      .sidebar .side-sub-list, .sidebar .side-cat-toggle { display: none !important; }
+      .subcat-bar { display: flex; gap: 8px; overflow-x: auto; padding: 0 0 12px; }
+      .subcat-bar:empty { display: none; }
+    }
     .products-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(245px, 1fr)); gap: 18px; }
     .card {
       background: #fff; border: 1px solid var(--color-2); border-radius: var(--radius);
@@ -422,6 +435,7 @@
       <div class="section-title" style="margin-top:0;">
         <span id="storeCurrentTitle">جميع المنتجات</span>
       </div>
+      <div class="subcat-bar" id="subCategoryBar"></div>
       <div class="products-grid" id="storeProductsGrid"></div>
     </main>
   </div>
@@ -792,6 +806,7 @@ function loadFavorites() {
   try { return JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); } catch (e) { return []; }
 }
 let favorites = loadFavorites();
+let openCats = new Set();
 let lang = 'ar';
 let activeCat = 'all';
 let activeSub = 'all';
@@ -1079,6 +1094,39 @@ function renderNewProducts() {
   document.getElementById('homeNewGrid').innerHTML = state.products.filter(x => x.isNew).slice(0, 8).map(productCardHtml).join('');
 }
 
+function toggleCatOpen(id) {
+  if (openCats.has(id)) openCats.delete(id); else openCats.add(id);
+  renderSidebar();
+}
+
+function selectCat(id) {
+  const hasSubs = state.products.some(x => x.cat === id);
+  activeCat = id;
+  activeSub = 'all';
+  if (hasSubs) openCats.add(id);
+  renderSidebar();
+  renderStoreProducts();
+  scrollToStoreGrid();
+}
+
+function setSubCat(sub) {
+  activeSub = sub;
+  renderSidebar();
+  renderStoreProducts();
+}
+
+function renderSubCatBar() {
+  const bar = document.getElementById('subCategoryBar');
+  const isAr = lang === 'ar';
+  if (activeCat === 'all') { bar.innerHTML = ''; return; }
+  const subs = [...new Set(state.products.filter(x => x.cat === activeCat).map(x => x.sub))].filter(Boolean);
+  if (!subs.length) { bar.innerHTML = ''; return; }
+  const pills = [['all', isAr ? 'الكل' : 'All'], ...subs.map(s => [s, s])];
+  bar.innerHTML = pills.map(([v, label]) =>
+    `<button class="subcat-pill ${activeSub === v ? 'active' : ''}" onclick="setSubCat('${v}')">${label}</button>`
+  ).join('');
+}
+
 function renderSidebar() {
   const isAr = lang === 'ar';
   let html = `<button class="side-cat-btn ${activeCat === 'all' ? 'active' : ''}" onclick="activeCat='all';activeSub='all';renderSidebar();renderStoreProducts();scrollToStoreGrid();">
@@ -1086,12 +1134,13 @@ function renderSidebar() {
   categories.forEach(c => {
     const subs = [...new Set(state.products.filter(x => x.cat === c.id).map(x => x.sub))];
     const isAct = activeCat === c.id;
-    html += `<button class="side-cat-btn ${isAct ? 'active' : ''}" onclick="activeCat='${c.id}';activeSub='all';renderSidebar();renderStoreProducts();scrollToStoreGrid();">
-      <span>${categoryIconHtml(c, 'side-cat-img')} ${isAr ? c.ar : c.en}</span><span>${isAct ? '▾' : (isAr ? '◂' : '▸')}</span></button>`;
-    if (isAct && subs.length) {
+    const isOpen = openCats.has(c.id);
+    html += `<button class="side-cat-btn ${isAct ? 'active' : ''}" onclick="selectCat('${c.id}')">
+      <span>${categoryIconHtml(c, 'side-cat-img')} ${isAr ? c.ar : c.en}</span>${subs.length ? `<span class="side-cat-toggle ${isOpen ? 'open' : ''}" onclick="event.stopPropagation();toggleCatOpen('${c.id}')">▾</span>` : '<span></span>'}</button>`;
+    if (subs.length && isOpen) {
       html += `<div class="side-sub-list">
-        <button class="side-sub-btn ${activeSub === 'all' ? 'active' : ''}" onclick="activeSub='all';renderSidebar();renderStoreProducts();scrollToStoreGrid();">${isAr ? 'الكل' : 'All'}</button>
-        ${subs.map(s => `<button class="side-sub-btn ${activeSub === s ? 'active' : ''}" onclick="activeSub='${s}';renderSidebar();renderStoreProducts();scrollToStoreGrid();">• ${s}</button>`).join('')}
+        <button class="side-sub-btn ${isAct && activeSub === 'all' ? 'active' : ''}" onclick="activeCat='${c.id}';activeSub='all';renderSidebar();renderStoreProducts();scrollToStoreGrid();">${isAr ? 'الكل' : 'All'}</button>
+        ${subs.map(s => `<button class="side-sub-btn ${isAct && activeSub === s ? 'active' : ''}" onclick="activeCat='${c.id}';activeSub='${s}';renderSidebar();renderStoreProducts();scrollToStoreGrid();">• ${s}</button>`).join('')}
       </div>`;
     }
   });
@@ -1122,6 +1171,7 @@ function renderStoreProducts() {
   const baseTitle = activeCatObj
     ? (isAr ? activeCatObj.ar : activeCatObj.en) + (activeSub !== 'all' ? ' - ' + activeSub : '')
     : (isAr ? 'جميع المنتجات' : 'All Products');
+  renderSubCatBar();
   document.getElementById('storeCurrentTitle').textContent = q ? baseTitle + ' — ' + q : baseTitle;
   document.getElementById('storeProductsGrid').innerHTML =
     list.map(productCardHtml).join('') || '<p>' + (isAr ? 'لا توجد منتجات حالياً.' : 'No products found.') + '</p>';

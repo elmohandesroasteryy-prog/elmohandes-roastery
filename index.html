@@ -237,6 +237,7 @@
       text-align: start; background: transparent; border: none; padding: 4px 8px;
       border-radius: 6px; font-size: 0.85rem; color: #556; cursor: pointer; font-weight: 600;
     }
+    .side-cat-img { width: 22px; height: 22px; object-fit: contain; vertical-align: middle; margin-inline-end: 4px; }
     .side-sub-btn:hover, .side-sub-btn.active { background: var(--color-2); color: var(--color-4); font-weight: 700; }
 
     .products-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(245px, 1fr)); gap: 18px; }
@@ -998,26 +999,30 @@ function renderFavorites() {
     : `<p>${isAr ? 'لم تضف أي منتج للمفضلة بعد. اضغط ♡ بجانب أي منتج.' : 'No favorites yet. Tap ♡ on any product.'}</p>`;
 }
 
+function categoryIconHtml(c, imgClass) {
+  if (!c.img) return `<span class="icon">${c.icon}</span>`;
+  return `<img src="${c.img}" alt="" class="${imgClass}" onerror="this.style.display='none';this.nextElementSibling.style.display=''"><span class="icon" style="display:none">${c.icon}</span>`;
+}
+
+function scrollToStoreGrid() {
+  if (window.innerWidth > 820) return;
+  const grid = document.getElementById('storeProductsGrid');
+  const header = document.querySelector('header');
+  const offset = (header ? header.offsetHeight : 0) + 12;
+  const top = grid.getBoundingClientRect().top + window.pageYOffset - offset;
+  window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+}
+
 function renderHomeCats() {
   const grid = document.getElementById('homeCatsGrid');
   grid.innerHTML = categories.map(c => {
-    const iconHtml = c.img
-      ? `<img src="${c.img}" alt="${lang === 'ar' ? c.ar : c.en}" class="cat-img" data-fallback="${c.icon}">`
-      : `<span class="icon">${c.icon}</span>`;
+    const iconHtml = categoryIconHtml(c, 'cat-img');
     return `
       <div class="cat-icon-card" onclick="activeCat='${c.id}'; activeSub='all'; showView('store');">
         ${iconHtml}<span class="label">${lang === 'ar' ? c.ar : c.en}</span>
       </div>`;
   }).join('');
 
-  grid.querySelectorAll('img.cat-img').forEach(img => {
-    img.addEventListener('error', () => {
-      const span = document.createElement('span');
-      span.className = 'icon';
-      span.textContent = img.dataset.fallback || '✨';
-      img.replaceWith(span);
-    }, { once: true });
-  });
 }
 
 function renderOffers() {
@@ -1076,17 +1081,17 @@ function renderNewProducts() {
 
 function renderSidebar() {
   const isAr = lang === 'ar';
-  let html = `<button class="side-cat-btn ${activeCat === 'all' ? 'active' : ''}" onclick="activeCat='all';activeSub='all';renderSidebar();renderStoreProducts();">
+  let html = `<button class="side-cat-btn ${activeCat === 'all' ? 'active' : ''}" onclick="activeCat='all';activeSub='all';renderSidebar();renderStoreProducts();scrollToStoreGrid();">
     <span>${isAr ? 'جميع الأقسام' : 'All Categories'}</span><span>📦</span></button>`;
   categories.forEach(c => {
     const subs = [...new Set(state.products.filter(x => x.cat === c.id).map(x => x.sub))];
     const isAct = activeCat === c.id;
-    html += `<button class="side-cat-btn ${isAct ? 'active' : ''}" onclick="activeCat='${c.id}';activeSub='all';renderSidebar();renderStoreProducts();">
-      <span>${c.icon} ${isAr ? c.ar : c.en}</span><span>${isAct ? '▾' : (isAr ? '◂' : '▸')}</span></button>`;
+    html += `<button class="side-cat-btn ${isAct ? 'active' : ''}" onclick="activeCat='${c.id}';activeSub='all';renderSidebar();renderStoreProducts();scrollToStoreGrid();">
+      <span>${categoryIconHtml(c, 'side-cat-img')} ${isAr ? c.ar : c.en}</span><span>${isAct ? '▾' : (isAr ? '◂' : '▸')}</span></button>`;
     if (isAct && subs.length) {
       html += `<div class="side-sub-list">
-        <button class="side-sub-btn ${activeSub === 'all' ? 'active' : ''}" onclick="activeSub='all';renderSidebar();renderStoreProducts();">${isAr ? 'الكل' : 'All'}</button>
-        ${subs.map(s => `<button class="side-sub-btn ${activeSub === s ? 'active' : ''}" onclick="activeSub='${s}';renderSidebar();renderStoreProducts();">• ${s}</button>`).join('')}
+        <button class="side-sub-btn ${activeSub === 'all' ? 'active' : ''}" onclick="activeSub='all';renderSidebar();renderStoreProducts();scrollToStoreGrid();">${isAr ? 'الكل' : 'All'}</button>
+        ${subs.map(s => `<button class="side-sub-btn ${activeSub === s ? 'active' : ''}" onclick="activeSub='${s}';renderSidebar();renderStoreProducts();scrollToStoreGrid();">• ${s}</button>`).join('')}
       </div>`;
     }
   });

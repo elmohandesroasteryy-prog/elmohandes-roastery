@@ -584,11 +584,11 @@
           </select>
         </div>
         <div class="form-group" id="fPriceSingle" style="display:none;"><label>سعر الوحدة (ج.م)</label><input type="number" id="pPriceSingle" /></div>
-        <div class="form-group fWeight"><label>سعر 100 جم</label><input type="number" id="pPrice100" /></div>
-        <div class="form-group fWeight"><label>سعر 150 جم</label><input type="number" id="pPrice150" /></div>
-        <div class="form-group fWeight"><label>سعر 250 جم</label><input type="number" id="pPrice250" /></div>
-        <div class="form-group fWeight"><label>سعر 500 جم</label><input type="number" id="pPrice500" /></div>
-        <div class="form-group fWeight"><label>سعر 1000 جم</label><input type="number" id="pPrice1000" /></div>
+        <div class="form-group fWeight"><label>سعر 100 جم</label><input type="number" id="pPrice100" oninput="autoCalcWeights('100')" /></div>
+<div class="form-group fWeight"><label>سعر 150 جم</label><input type="number" id="pPrice150" oninput="markManualPrice('150')" /></div>
+<div class="form-group fWeight"><label>سعر 250 جم</label><input type="number" id="pPrice250" oninput="markManualPrice('250')" /></div>
+<div class="form-group fWeight"><label>سعر 500 جم</label><input type="number" id="pPrice500" oninput="markManualPrice('500')" /></div>
+<div class="form-group fWeight"><label>سعر 1000 جم</label><input type="number" id="pPrice1000" oninput="autoCalcWeights('1000')" /></div>
         <div class="form-group"><label>الحالة</label>
           <select id="pStock"><option value="true">متوفر</option><option value="false">نفذت الكمية</option></select>
         </div>
@@ -1387,6 +1387,45 @@ function editProd(id) {
   document.getElementById('pStock').value = String(prod.inStock);
   document.getElementById('pIsNew').value = String(!!prod.isNew);
   document.getElementById('pImg').value = prod.img || '';
+}
+  let _syncingWeights = false;
+
+function markManualPrice(weight) {
+  if (_syncingWeights) return;
+  const el = document.getElementById('pPrice' + weight);
+  if (el) el.dataset.manual = '1';
+}
+
+function autoCalcWeights(source) {
+  if (_syncingWeights) return;
+  const p100 = document.getElementById('pPrice100');
+  const p150 = document.getElementById('pPrice150');
+  const p250 = document.getElementById('pPrice250');
+  const p500 = document.getElementById('pPrice500');
+  const p1000 = document.getElementById('pPrice1000');
+  if (!p100 || !p1000) return;
+
+  _syncingWeights = true;
+  if (source === '1000') {
+    const kilo = Number(p1000.value) || 0;
+    p1000.dataset.manual = '1';
+    if (kilo > 0) {
+      p100.value = Math.round(kilo * 0.1);
+      if (p150 && !p150.dataset.manual) p150.value = Math.round(kilo * 0.15);
+      if (p250 && !p250.dataset.manual) p250.value = Math.round(kilo * 0.25);
+      if (p500 && !p500.dataset.manual) p500.value = Math.round(kilo * 0.5);
+    }
+  } else if (source === '100') {
+    const g100 = Number(p100.value) || 0;
+    p100.dataset.manual = '1';
+    if (g100 > 0) {
+      if (p150 && !p150.dataset.manual) p150.value = Math.round(g100 * 1.5);
+      if (p250 && !p250.dataset.manual) p250.value = Math.round(g100 * 2.5);
+      if (p500 && !p500.dataset.manual) p500.value = Math.round(g100 * 5);
+      if (p1000 && !p1000.dataset.manual) p1000.value = Math.round(g100 * 10);
+    }
+  }
+  _syncingWeights = false;
 }
 async function saveProduct() {
   const idVal = document.getElementById('editProdId').value;

@@ -189,6 +189,16 @@
     }
     .price-old { text-decoration: line-through; opacity: 0.65; margin-inline-end: 8px; font-size: 0.9rem; }
     .price-new { font-weight: 800; color: var(--color-4); font-size: 1.15rem; }
+    .fav-btn {
+      position: absolute; bottom: 8px; inset-inline-end: 8px; z-index: 2;
+      width: 36px; height: 36px; border-radius: 50%;
+      border: 1px solid var(--color-2); background: rgba(255,255,255,0.94);
+      color: var(--danger); font-size: 1.1rem; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: var(--shadow); transition: 0.2s; line-height: 1;
+    }
+    .fav-btn:hover { transform: scale(1.08); }
+    .fav-btn.active { background: var(--danger); color: #fff; border-color: var(--danger); }
 
     .store-layout { display: grid; grid-template-columns: 260px 1fr; gap: 22px; align-items: start; }
     @media (max-width: 820px) { .store-layout { grid-template-columns: 1fr; } }
@@ -334,6 +344,7 @@
     <nav class="nav-tabs">
       <button class="nav-tab active" onclick="showView('home')" id="tHome">الرئيسية</button>
       <button class="nav-tab" onclick="showView('store')" id="tStore">المتجر</button>
+      <button class="nav-tab" onclick="showView('favorites')" id="tFav">المفضلة ♥</button>
       <button class="nav-tab" onclick="showView('contact')" id="tContact">تواصل معنا</button>
       <button class="nav-tab" onclick="showView('reviews')" id="tReviews">آراء زبائننا</button>
     </nav>
@@ -395,6 +406,12 @@
       <div class="products-grid" id="storeProductsGrid"></div>
     </main>
   </div>
+</div>
+
+<!-- FAVORITES VIEW -->
+<div class="view-section" id="view-favorites">
+  <div class="section-title"><span id="favTitle">♥ المفضلة</span></div>
+  <div class="products-grid" id="favGrid"></div>
 </div>
 
 <!-- 3. CONTACT VIEW -->
@@ -488,7 +505,7 @@
         <div class="form-group"><label id="ckNameL">الإسم بالكامل *</label><input id="ckName" required /></div>
         <div class="form-group"><label id="ckPhone1L">رقم الهاتف (إلزامي) *</label><input id="ckPhone1" required /></div>
         <div class="form-group"><label id="ckPhone2L">رقم هاتف آخر (اختياري)</label><input id="ckPhone2" /></div>
-        <div class="form-group"><label id="ckCityL">المدينة *</label><input id="ckCity" required /></div>
+        <div class="form-group"><label id="ckCityL">المدينة *</label><input id="ckCity" value="كفر الشيخ" readonly style="background:var(--color-2); cursor:not-allowed;" /></div>
       </div>
       <div class="form-group" style="margin-bottom:12px;"><label id="ckAddrL">العنوان بالتفصيل *</label><input id="ckAddress" required /></div>
       <div style="display:flex; gap:8px;">
@@ -584,11 +601,11 @@
           </select>
         </div>
         <div class="form-group" id="fPriceSingle" style="display:none;"><label>سعر الوحدة (ج.م)</label><input type="number" id="pPriceSingle" /></div>
-        <div class="form-group fWeight"><label>سعر 100 جم</label><input type="number" id="pPrice100" oninput="autoCalcWeights('100')" /></div>
-<div class="form-group fWeight"><label>سعر 150 جم</label><input type="number" id="pPrice150" oninput="markManualPrice('150')" /></div>
-<div class="form-group fWeight"><label>سعر 250 جم</label><input type="number" id="pPrice250" oninput="markManualPrice('250')" /></div>
-<div class="form-group fWeight"><label>سعر 500 جم</label><input type="number" id="pPrice500" oninput="markManualPrice('500')" /></div>
-<div class="form-group fWeight"><label>سعر 1000 جم</label><input type="number" id="pPrice1000" oninput="autoCalcWeights('1000')" /></div>
+        <div class="form-group fWeight"><label>سعر 100 جم</label><input type="number" id="pPrice100" /></div>
+        <div class="form-group fWeight"><label>سعر 150 جم</label><input type="number" id="pPrice150" /></div>
+        <div class="form-group fWeight"><label>سعر 250 جم</label><input type="number" id="pPrice250" /></div>
+        <div class="form-group fWeight"><label>سعر 500 جم</label><input type="number" id="pPrice500" /></div>
+        <div class="form-group fWeight"><label>سعر 1000 جم</label><input type="number" id="pPrice1000" oninput="autoFillWeightPrices(this.value)" /></div>
         <div class="form-group"><label>الحالة</label>
           <select id="pStock"><option value="true">متوفر</option><option value="false">نفذت الكمية</option></select>
         </div>
@@ -651,6 +668,7 @@
         <div class="form-group"><label>العنوان (AR)</label><input id="sAddrAr" /></div>
         <div class="form-group"><label>Address (EN)</label><input id="sAddrEn" /></div>
         <div class="form-group"><label>رابط خرائط جوجل</label><input id="sMap" /></div>
+        <div class="form-group"><label>نسبة الخصم العام % (من 0 إلى 90)</label><input type="number" id="sGlobalDiscount" min="0" max="90" value="0" /></div>
       </div>
       <div class="form-group" style="margin-bottom:10px;"><label>معلومات المحمصة (AR)</label><textarea id="sInfoAr" rows="2"></textarea></div>
       <div class="form-group" style="margin-bottom:12px;"><label>Roastery Info (EN)</label><textarea id="sInfoEn" rows="2"></textarea></div>
@@ -722,7 +740,8 @@ let state = {
     addrAr: 'القاهرة، مصر', addrEn: 'Cairo, Egypt',
     mapUrl: 'https://maps.google.com',
     infoAr: 'أهلاً بكم في محمصة المهندس — نقدم لكم أجود أنواع المكسرات المحمصة طازجاً يومياً، اللب، المقرمشات، العسل الطبيعي، الشوكولاتة، والحلويات بأعلى معايير الجودة.',
-    infoEn: 'Welcome to Al-Mohandes Roastery — freshly roasted nuts, seeds, crackers, pure honey, chocolate, and sweets crafted daily in Egypt.'
+    infoEn: 'Welcome to Al-Mohandes Roastery — freshly roasted nuts, seeds, crackers, pure honey, chocolate, and sweets crafted daily in Egypt.',
+    globalDiscount: 0
   },
   offers: [],
   products: [],
@@ -749,6 +768,11 @@ let heroSlideIndex = 0;
 let heroTimer = null;
 
 let cart = [];
+const FAV_KEY = 'almohandes_favs';
+function loadFavorites() {
+  try { return JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); } catch (e) { return []; }
+}
+let favorites = loadFavorites();
 let lang = 'ar';
 let activeCat = 'all';
 let activeSub = 'all';
@@ -772,7 +796,8 @@ async function loadPublicData() {
       state.settings = {
         nameAr: d.name_ar, nameEn: d.name_en, adminEmail: d.admin_email,
         phone: d.phone, addrAr: d.addr_ar, addrEn: d.addr_en,
-        mapUrl: d.map_url, infoAr: d.info_ar, infoEn: d.info_en
+        mapUrl: d.map_url, infoAr: d.info_ar, infoEn: d.info_en,
+        globalDiscount: Number(d.global_discount) || 0
       };
     }
     if (prodRes.data) {
@@ -822,9 +847,10 @@ function showView(v) {
   document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
   document.getElementById('view-' + v).classList.add('active');
   document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
-  document.getElementById({ home: 'tHome', store: 'tStore', contact: 'tContact', reviews: 'tReviews' }[v]).classList.add('active');
+  document.getElementById({ home: 'tHome', store: 'tStore', favorites: 'tFav', contact: 'tContact', reviews: 'tReviews' }[v]).classList.add('active');
   window.scrollTo({ top: 0, behavior: 'smooth' });
   if (v === 'store') { renderSidebar(); renderStoreProducts(); }
+  if (v === 'favorites') renderFavorites();
 }
 
 function toggleLang() {
@@ -843,6 +869,7 @@ function renderAll() {
   document.getElementById('tStore').textContent = isAr ? 'المتجر' : 'Store';
   document.getElementById('tContact').textContent = isAr ? 'تواصل معنا' : 'Contact Us';
   document.getElementById('tReviews').textContent = isAr ? 'آراء زبائننا' : 'Reviews';
+  document.getElementById('tFav').textContent = isAr ? 'المفضلة ♥' : 'Favorites ♥';
   document.getElementById('cartLabel').textContent = isAr ? 'السلة' : 'Cart';
 
   renderHeroSlider();
@@ -910,7 +937,46 @@ function renderAll() {
   document.getElementById('okTitle').textContent = isAr ? '✅ تم تسجيل طلبك بنجاح!' : '✅ Order Placed Successfully!';
   document.getElementById('okNumL').textContent = isAr ? 'رقم الطلب:' : 'Order #:';
 
-  renderHomeCats(); renderOffers(); renderNewProducts(); renderSidebar(); renderStoreProducts(); renderReviews(); updateCartUI();
+  renderHomeCats(); renderOffers(); renderNewProducts(); renderSidebar(); renderStoreProducts(); renderReviews(); updateCartUI(); renderFavorites();
+}
+
+function getDiscountPct() {
+  const n = Number(state.settings.globalDiscount) || 0;
+  return Math.min(90, Math.max(0, n));
+}
+function applyDiscount(price) {
+  const pct = getDiscountPct();
+  return pct > 0 ? Math.round(price * (1 - pct / 100)) : price;
+}
+function priceHtml(raw) {
+  if (getDiscountPct() <= 0) return raw + ' ' + cur();
+  return `<span class="price-old">${raw} ${cur()}</span>${applyDiscount(raw)} ${cur()}`;
+}
+function saveFavorites() {
+  try { localStorage.setItem(FAV_KEY, JSON.stringify(favorites)); } catch (e) {}
+}
+function toggleFavorite(id) {
+  const isAr = lang === 'ar';
+  const i = favorites.indexOf(id);
+  if (i > -1) favorites.splice(i, 1); else favorites.push(id);
+  saveFavorites();
+  const on = favorites.includes(id);
+  document.querySelectorAll(`.fav-btn[data-id="${id}"]`).forEach(b => {
+    b.classList.toggle('active', on);
+    b.textContent = on ? '♥' : '♡';
+    b.setAttribute('aria-pressed', String(on));
+  });
+  renderFavorites();
+  showToast(on ? (isAr ? 'تمت الإضافة إلى المفضلة' : 'Added to favorites')
+               : (isAr ? 'تمت الإزالة من المفضلة' : 'Removed from favorites'));
+}
+function renderFavorites() {
+  const isAr = lang === 'ar';
+  document.getElementById('favTitle').textContent = isAr ? '♥ المفضلة' : '♥ Favorites';
+  const list = state.products.filter(p => favorites.includes(p.id));
+  document.getElementById('favGrid').innerHTML = list.length
+    ? list.map(productCardHtml).join('')
+    : `<p>${isAr ? 'لم تضف أي منتج للمفضلة بعد. اضغط ♡ بجانب أي منتج.' : 'No favorites yet. Tap ♡ on any product.'}</p>`;
 }
 
 function renderHomeCats() {
@@ -947,6 +1013,7 @@ function renderOffers() {
 function productCardHtml(p) {
   const isAr = lang === 'ar';
   const imgHtml = p.img ? `<img src="${p.img}" alt="">` : `<span style="font-size:2.2rem;">${categories.find(c=>c.id===p.cat)?.icon || '🥜'}</span>`;
+  const isFav = favorites.includes(p.id);
   const badge = !p.inStock
     ? `<div class="stock-badge">${isAr ? 'نفذت الكمية' : 'Out of Stock'}</div>`
     : (p.isNew ? `<div class="new-badge">${isAr ? 'جديد' : 'New'}</div>` : '');
@@ -968,11 +1035,11 @@ function productCardHtml(p) {
     </select>`;
   }
   return `<div class="card ${!p.inStock ? 'out-of-stock' : ''}">
-    <div class="card-img">${badge}${imgHtml}</div>
+    <div class="card-img">${badge}${imgHtml}<button type="button" class="fav-btn ${isFav ? 'active' : ''}" data-id="${p.id}" aria-pressed="${isFav}" aria-label="${isAr ? 'مفضلة' : 'Favorite'}" onclick="toggleFavorite(${p.id})">${isFav ? '♥' : '♡'}</button></div>
     <div class="card-body">
       <div class="card-title">${isAr ? p.nameAr : (p.nameEn || p.nameAr)}</div>
       <div class="card-desc">${isAr ? (p.descAr || '') : (p.descEn || p.descAr || '')}</div>
-      <div class="weight-row">${selectorHtml}<div class="card-price">${initialPrice} ${cur()}</div></div>
+      <div class="weight-row">${selectorHtml}<div class="card-price">${priceHtml(initialPrice)}</div></div>
       <button class="btn-primary" ${!p.inStock ? 'disabled' : ''} onclick="addToCartFromCard(this, ${p.id})">
         ${!p.inStock ? (isAr ? 'نفذت الكمية' : 'Out of Stock') : (isAr ? 'أضف إلى السلة' : 'Add to Cart')}
       </button>
@@ -981,7 +1048,7 @@ function productCardHtml(p) {
 
 function updateCardPrice(sel, id) {
   const prod = state.products.find(x => x.id === id);
-  sel.parentElement.querySelector('.card-price').textContent = (prod.prices[sel.value] ?? 0) + ' ' + cur();
+  sel.parentElement.querySelector('.card-price').innerHTML = priceHtml(prod.prices[sel.value] ?? 0);
 }
 
 function renderNewProducts() {
@@ -1047,6 +1114,7 @@ function addToCartFromCard(btn, id) {
     wLabel = w === '1000' ? (isAr ? '1 كيلو' : '1kg') : (isAr ? w + ' جم' : w + 'g');
     price = prod.prices[w] ?? 0;
   }
+  price = applyDiscount(price);
   const existing = cart.find(c => c.id === id && c.w === w);
   if (existing) existing.qty++;
   else cart.push({ id, nameAr: prod.nameAr, nameEn: prod.nameEn || prod.nameAr, w, wLabel, price, qty: 1 });
@@ -1083,7 +1151,7 @@ async function submitOrder() {
   const name = document.getElementById('ckName').value.trim();
   const phone1 = document.getElementById('ckPhone1').value.trim();
   const phone2 = document.getElementById('ckPhone2').value.trim();
-  const city = document.getElementById('ckCity').value.trim();
+  const city = 'كفر الشيخ';
   const address = document.getElementById('ckAddress').value.trim();
   if (!name || !phone1 || !city || !address) {
     showToast(isAr ? 'برجاء إدخال الاسم، الهاتف، المدينة، والعنوان' : 'Please fill all required fields');
@@ -1174,10 +1242,21 @@ function switchEditorTab(tab, btn) {
   btn.classList.add('active');
 }
 function toggleAdminUnitFields() {
+  const modal = document.querySelector('#editorOverlay .modal');
+  const keepY = modal ? modal.scrollTop : 0;
   const u = document.getElementById('pUnitType').value;
   const isSingle = (u === 'piece' || u === 'honey250');
   document.getElementById('fPriceSingle').style.display = isSingle ? 'flex' : 'none';
   document.querySelectorAll('.fWeight').forEach(el => el.style.display = isSingle ? 'none' : 'flex');
+  if (modal) modal.scrollTop = keepY;
+}
+function autoFillWeightPrices(v) {
+  const p = Number(v);
+  if (!p) return;
+  document.getElementById('pPrice100').value = Math.round(p / 10);
+  document.getElementById('pPrice150').value = Math.round(p * 0.15);
+  document.getElementById('pPrice250').value = Math.round(p / 4);
+  document.getElementById('pPrice500').value = Math.round(p / 2);
 }
 function setOrderFilter(f, btn) {
   orderFilter = f;
@@ -1387,45 +1466,7 @@ function editProd(id) {
   document.getElementById('pStock').value = String(prod.inStock);
   document.getElementById('pIsNew').value = String(!!prod.isNew);
   document.getElementById('pImg').value = prod.img || '';
-}
-  let _syncingWeights = false;
-
-function markManualPrice(weight) {
-  if (_syncingWeights) return;
-  const el = document.getElementById('pPrice' + weight);
-  if (el) el.dataset.manual = '1';
-}
-
-function autoCalcWeights(source) {
-  if (_syncingWeights) return;
-  const p100 = document.getElementById('pPrice100');
-  const p150 = document.getElementById('pPrice150');
-  const p250 = document.getElementById('pPrice250');
-  const p500 = document.getElementById('pPrice500');
-  const p1000 = document.getElementById('pPrice1000');
-  if (!p100 || !p1000) return;
-
-  _syncingWeights = true;
-  if (source === '1000') {
-    const kilo = Number(p1000.value) || 0;
-    p1000.dataset.manual = '1';
-    if (kilo > 0) {
-      p100.value = Math.round(kilo * 0.1);
-      if (p150 && !p150.dataset.manual) p150.value = Math.round(kilo * 0.15);
-      if (p250 && !p250.dataset.manual) p250.value = Math.round(kilo * 0.25);
-      if (p500 && !p500.dataset.manual) p500.value = Math.round(kilo * 0.5);
-    }
-  } else if (source === '100') {
-    const g100 = Number(p100.value) || 0;
-    p100.dataset.manual = '1';
-    if (g100 > 0) {
-      if (p150 && !p150.dataset.manual) p150.value = Math.round(g100 * 1.5);
-      if (p250 && !p250.dataset.manual) p250.value = Math.round(g100 * 2.5);
-      if (p500 && !p500.dataset.manual) p500.value = Math.round(g100 * 5);
-      if (p1000 && !p1000.dataset.manual) p1000.value = Math.round(g100 * 10);
-    }
-  }
-  _syncingWeights = false;
+  document.getElementById('pUnitType').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 async function saveProduct() {
   const idVal = document.getElementById('editProdId').value;
@@ -1434,29 +1475,13 @@ async function saveProduct() {
   if (unitType === 'piece') prices = { piece: Number(document.getElementById('pPriceSingle').value) || 0 };
   else if (unitType === 'honey250') prices = { 250: Number(document.getElementById('pPriceSingle').value) || 0 };
   else {
-    const p100El = document.getElementById('pPrice100');
-    const p150El = document.getElementById('pPrice150');
-    const p250El = document.getElementById('pPrice250');
-    const p500El = document.getElementById('pPrice500');
-    const p1000El = document.getElementById('pPrice1000');
-
-    let p1000 = Number(p1000El.value) || 0;
-    let p100 = Number(p100El.value) || 0;
-
-    if (p1000El.dataset.manual === '1' && p1000 > 0) {
-      p100 = Number(p100El.value) || Math.round(p1000 * 0.1);
-    } else if (p100 > 0 && !p1000) {
-      p1000 = p100 * 10;
-    } else if (!p100 && p1000 > 0) {
-      p100 = Math.round(p1000 * 0.1);
-    }
-
+    const p1000 = Number(document.getElementById('pPrice1000').value) || 0;
     prices = {
-      100: p100,
-      150: Number(p150El.value) || Math.round(p1000 * 0.15) || Math.round(p100 * 1.5),
-      250: Number(p250El.value) || Math.round(p1000 * 0.25) || Math.round(p100 * 2.5),
-      500: Number(p500El.value) || Math.round(p1000 * 0.5) || p100 * 5,
-      1000: p1000 || p100 * 10
+      100: Number(document.getElementById('pPrice100').value) || (p1000 ? Math.round(p1000 / 10) : 0),
+      150: Number(document.getElementById('pPrice150').value) || (p1000 ? Math.round(p1000 * 0.15) : 0),
+      250: Number(document.getElementById('pPrice250').value) || (p1000 ? Math.round(p1000 / 4) : 0),
+      500: Number(document.getElementById('pPrice500').value) || (p1000 ? Math.round(p1000 / 2) : 0),
+      1000: p1000
     };
   }
   let imgUrl = document.getElementById('pImg').value.trim();
@@ -1533,6 +1558,7 @@ function loadSettingsForm() {
   document.getElementById('sMap').value = s.mapUrl;
   document.getElementById('sInfoAr').value = s.infoAr;
   document.getElementById('sInfoEn').value = s.infoEn;
+  document.getElementById('sGlobalDiscount').value = s.globalDiscount ?? 0;
 }
 async function saveSettings() {
   const payload = {
@@ -1544,9 +1570,13 @@ async function saveSettings() {
     addr_en: document.getElementById('sAddrEn').value,
     map_url: document.getElementById('sMap').value,
     info_ar: document.getElementById('sInfoAr').value,
-    info_en: document.getElementById('sInfoEn').value
+    info_en: document.getElementById('sInfoEn').value,
+    global_discount: Math.min(90, Math.max(0, Number(document.getElementById('sGlobalDiscount').value) || 0))
   };
-  if (isConfigured) await sb.from('settings').update(payload).eq('id', 1);
+  if (isConfigured) {
+    const { error } = await sb.from('settings').update(payload).eq('id', 1);
+    if (error) { showToast('خطأ: ' + error.message); return; }
+  }
   await loadPublicData();
   showToast('تم حفظ الإعدادات بنجاح');
 }

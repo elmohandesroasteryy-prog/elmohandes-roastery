@@ -640,6 +640,7 @@ const categories = [
   { id: 'chocolate', ar: 'الشوكولاتة', en: 'Chocolate', icon: '🍫', img: 'https://oxgxbfhbjtkswderccnh.supabase.co/storage/v1/object/public/product-images/cat-chocolate.png' },
   { id: 'sweets', ar: 'الححلويات', en: 'Sweets', icon: '🍬', img: 'https://oxgxbfhbjtkswderccnh.supabase.co/storage/v1/object/public/product-images/cat-sweets.png' }
 ];
+  
 let state = {
   settings: {
     nameAr: 'محمصة المهندس', nameEn: 'Al-Mohandes Roastery',
@@ -840,15 +841,25 @@ function renderAll() {
 }
 
 function renderHomeCats() {
-  document.getElementById('homeCatsGrid').innerHTML = categories.map(c => {
+  const grid = document.getElementById('homeCatsGrid');
+  grid.innerHTML = categories.map(c => {
     const iconHtml = c.img
-      ? `<img src="${c.img}" alt="${lang === 'ar' ? c.ar : c.en}" class="cat-img" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'icon',textContent:'${c.icon}'}))">`
+      ? `<img src="${c.img}" alt="${lang === 'ar' ? c.ar : c.en}" class="cat-img" data-fallback="${c.icon}">`
       : `<span class="icon">${c.icon}</span>`;
     return `
       <div class="cat-icon-card" onclick="activeCat='${c.id}'; activeSub='all'; showView('store');">
         ${iconHtml}<span class="label">${lang === 'ar' ? c.ar : c.en}</span>
       </div>`;
   }).join('');
+
+  grid.querySelectorAll('img.cat-img').forEach(img => {
+    img.addEventListener('error', () => {
+      const span = document.createElement('span');
+      span.className = 'icon';
+      span.textContent = img.dataset.fallback || '✨';
+      img.replaceWith(span);
+    }, { once: true });
+  });
 }
 
 function renderOffers() {

@@ -383,12 +383,6 @@ placeholder="ابحث عن مكسرات، العسل والزيوت، شوكول
     <p id="roasteryInfoText"></p>
   </div>
 
-function clearProductSearch() {
-  const input = document.getElementById('productSearchInput');
-  if (input) input.value = '';
-  searchQuery = '';
-  if (typeof renderStoreProducts === 'function') renderStoreProducts();
-}
 <!-- 2. STORE VIEW -->
 <div class="view-section" id="view-store">
   <div class="store-layout">

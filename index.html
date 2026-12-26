@@ -841,10 +841,15 @@ function renderAll() {
 }
 
 function renderHomeCats() {
-  document.getElementById('homeCatsGrid').innerHTML = categories.map(c => `
-    <div class="cat-icon-card" onclick="activeCat='${c.id}'; activeSub='all'; showView('store');">
-      <span class="icon">${c.icon}</span><span class="label">${lang === 'ar' ? c.ar : c.en}</span>
-    </div>`).join('');
+  document.getElementById('homeCatsGrid').innerHTML = categories.map(c => {
+    const iconHtml = c.img
+      ? `<img src="${c.img}" alt="${lang === 'ar' ? c.ar : c.en}" class="cat-img" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'icon',textContent:'${c.icon}'}))">`
+      : `<span class="icon">${c.icon}</span>`;
+    return `
+      <div class="cat-icon-card" onclick="activeCat='${c.id}'; activeSub='all'; showView('store');">
+        ${iconHtml}<span class="label">${lang === 'ar' ? c.ar : c.en}</span>
+      </div>`;
+  }).join('');
 }
 
 function renderOffers() {

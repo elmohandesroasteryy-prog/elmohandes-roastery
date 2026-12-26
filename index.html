@@ -382,27 +382,6 @@ placeholder="ابحث عن مكسرات، العسل والزيوت، شوكول
     <h3 id="roasteryInfoTitle" style="margin-bottom:8px;">عن محمصة المهندس</h3>
     <p id="roasteryInfoText"></p>
   </div>
-</div>
-let searchQuery = '';
-
-function toggleProductSearch() {
-  const bar = document.getElementById('productSearchBar');
-  const input = document.getElementById('productSearchInput');
-  if (!bar) return;
-
-  const isHidden = bar.style.display === 'none' || !bar.style.display;
-  bar.style.display = isHidden ? 'flex' : 'none';
-
-  if (isHidden) {
-    if (typeof showView === 'function') showView('store');
-    setTimeout(() => input && input.focus(), 50);
-  }
-}
-
-function handleProductSearch(val) {
-  searchQuery = (val || '').trim().toLowerCase();
-  if (typeof renderStoreProducts === 'function') renderStoreProducts();
-}
 
 function clearProductSearch() {
   const input = document.getElementById('productSearchInput');

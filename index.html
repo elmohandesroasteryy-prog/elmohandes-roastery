@@ -832,6 +832,7 @@ async function loadPublicData() {
     }
   } catch (e) { console.error(e); }
   renderAll();
+  updateCartUI();
 }
 
 function brandClick() {
@@ -1114,28 +1115,46 @@ function addToCartFromCard(btn, id) {
     wLabel = w === '1000' ? (isAr ? '1 كيلو' : '1kg') : (isAr ? w + ' جم' : w + 'g');
     price = prod.prices[w] ?? 0;
   }
-  price = applyDiscount(price);
+  const basePrice = price;
+  price = applyDiscount(basePrice);
   const existing = cart.find(c => c.id === id && c.w === w);
-  if (existing) existing.qty++;
-  else cart.push({ id, nameAr: prod.nameAr, nameEn: prod.nameEn || prod.nameAr, w, wLabel, price, qty: 1 });
+  if (existing) {
+    existing.qty++;
+    existing.basePrice = basePrice;
+    existing.price = price;
+  } else {
+    cart.push({ id, nameAr: prod.nameAr, nameEn: prod.nameEn || prod.nameAr, w, wLabel, basePrice, price, qty: 1 });
+  }
   updateCartUI();
   showToast(isAr ? 'تم إضافة الصنف إلى عربة التسوق بنجاح' : 'Item added to cart successfully');
+}
+
+function getCartItemUnitPrice(item) {
+  return applyDiscount((typeof item.basePrice === 'number') ? item.basePrice : item.price);
 }
 
 function updateCartUI() {
   const isAr = lang === 'ar';
   document.getElementById('cartCount').textContent = cart.reduce((a, b) => a + b.qty, 0);
-  const total = cart.reduce((a, b) => a + b.price * b.qty, 0);
+  const total = cart.reduce((a, c) => a + getCartItemUnitPrice(c) * c.qty, 0);
   document.getElementById('cartTotal').textContent = total + ' ' + cur();
-  document.getElementById('cartItems').innerHTML = cart.map((c, i) => `
+  document.getElementById('cartItems').innerHTML = cart.map((c, i) => {
+    const unit = getCartItemUnitPrice(c);
+    const base = (typeof c.basePrice === 'number') ? c.basePrice : unit;
+    const discounted = getDiscountPct() > 0 && unit !== base;
+    const unitHtml = discounted
+      ? `<span class="price-old">${base} ${cur()}</span>${unit} ${cur()}`
+      : `${unit} ${cur()}`;
+    return `
     <div class="cart-item">
-      <div><strong>${isAr ? c.nameAr : c.nameEn}</strong> — ${c.wLabel}<br><small>${c.price} × ${c.qty} = ${c.price * c.qty} ${cur()}</small></div>
+      <div><strong>${isAr ? c.nameAr : c.nameEn}</strong> — ${c.wLabel}<br><small>${unitHtml} × ${c.qty} = ${unit * c.qty} ${cur()}</small></div>
       <div style="display:flex; gap:6px; align-items:center;">
         <button class="btn-outline" onclick="cart[${i}].qty=Math.max(1,cart[${i}].qty-1);updateCartUI();">-</button>
         <button class="btn-outline" onclick="cart[${i}].qty++;updateCartUI();">+</button>
         <button class="btn-danger" onclick="cart.splice(${i},1);updateCartUI();">✕</button>
       </div>
-    </div>`).join('') || `<p style="opacity:0.7;">${isAr ? 'السلة فارغة' : 'Cart is empty'}</p>`;
+    </div>`;
+  }).join('') || `<p style="opacity:0.7;">${isAr ? 'السلة فارغة' : 'Cart is empty'}</p>`;
 }
 
 function openCart() {
@@ -1158,16 +1177,17 @@ async function submitOrder() {
     return;
   }
   const orderNum = 'MH-' + Math.floor(100000 + Math.random() * 900000);
-  const total = cart.reduce((a, b) => a + b.price * b.qty, 0);
+  const pricedItems = cart.map(i => ({ ...i, price: getCartItemUnitPrice(i) }));
+  const total = pricedItems.reduce((a, b) => a + b.price * b.qty, 0);
 
   if (isConfigured) {
     const { error } = await sb.from('orders').insert({
-      order_num: orderNum, customer_name: name, phone1, phone2, city, address, items: cart, total
+      order_num: orderNum, customer_name: name, phone1, phone2, city, address, items: pricedItems, total
     });
     if (error) { showToast('حدث خطأ أثناء تسجيل الطلب: ' + error.message); return; }
   }
 
-  const itemsText = cart.map(i => `• ${i.nameAr} (${i.wLabel}) × ${i.qty} = ${i.price * i.qty} ج.م`).join('\n');
+  const itemsText = pricedItems.map(i => `• ${i.nameAr} (${i.wLabel}) × ${i.qty} = ${i.price * i.qty} ج.م`).join('\n');
   const waMsg = encodeURIComponent(`طلب جديد رقم #${orderNum}\nالاسم: ${name}\nالهاتف: ${phone1}\nالمدينة: ${city}\nالعنوان: ${address}\n\nالأصناف:\n${itemsText}\n\nالإجمالي: ${total} ج.م`);
   document.getElementById('notifyWaBtn').href = `https://wa.me/${state.settings.phone.replace(/[^0-9]/g, '')}?text=${waMsg}`;
 

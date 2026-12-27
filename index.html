@@ -421,7 +421,7 @@
 
 <header>
   <div class="nav-inner">
-    <div class="brand" id="navBrand" onclick="brandClick()">محمصة المهندس <span>Al-Mohandes</span></div>
+    <div class="brand" id="navBrand" onclick="brandClick()"><img id="headerLogo" class="brand-logo" alt="" style="display:none"><div id="brandText" style="display:inline"></div></div>
     <nav class="nav-tabs">
       <button class="nav-tab active" onclick="showView('home')" id="tHome">الرئيسية</button>
       <button class="nav-tab" onclick="showView('store')" id="tStore">المتجر</button>
@@ -766,9 +766,10 @@
       <div class="form-group" style="margin-bottom:12px;"><label>لوجو المحمصة</label>
         <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
           <img id="sLogoPreview" src="" alt="" style="display:none; height:48px; max-width:120px; object-fit:contain; background:var(--color-2); border-radius:8px; padding:4px;">
-          <input type="file" id="sLogoFile" accept="image/*" onchange="previewLogoFile(this)" />
+          <input type="file" id="sLogoFile" accept="image/png,image/jpeg,image/webp,image/svg+xml" onchange="uploadLogoFile(this)" />
           <button type="button" class="btn-outline" onclick="removeLogo()">حذف اللوجو</button>
         </div>
+        <div id="logoStatus" style="font-size:0.88rem; margin-top:6px;"></div>
         <input type="hidden" id="sLogoUrl" />
       </div>
       <div class="form-group" style="margin-bottom:10px;"><label>معلومات المحمصة (AR)</label><textarea id="sInfoAr" rows="2"></textarea></div>
@@ -972,8 +973,8 @@ function toggleLang() {
 function renderAll() {
   const s = state.settings;
   const isAr = lang === 'ar';
-  const logoHtml = s.logoUrl ? `<img class="brand-logo" src="${s.logoUrl}" alt="">` : '';
-  document.getElementById('navBrand').innerHTML = logoHtml + (isAr ? s.nameAr : s.nameEn) + ` <span>${isAr ? 'Al-Mohandes' : 'محمصة المهندس'}</span>`;
+  document.getElementById('brandText').innerHTML = (isAr ? s.nameAr : s.nameEn) + ` <span>${isAr ? 'Al-Mohandes' : 'محمصة المهندس'}</span>`;
+  setHeaderLogo(s.logoUrl || '');
   renderSocialLinks();
   document.getElementById('tHome').textContent = isAr ? 'الرئيسية' : 'Home';
   document.getElementById('tStore').textContent = isAr ? 'المتجر' : 'Store';
@@ -1754,27 +1755,82 @@ async function delOffer(id) {
   renderAdminOffers(); renderOffers();
 }
 
-function previewLogoFile(input) {
-  const f = input.files[0];
-  if (!f) return;
-  const img = document.getElementById('sLogoPreview');
-  img.src = URL.createObjectURL(f);
-  img.style.display = 'inline-block';
+const LOGO_BUCKET = 'logos';
+const LOGO_MAX_BYTES = 2 * 1024 * 1024;
+const LOGO_EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/svg+xml': 'svg' };
+
+function setHeaderLogo(url) {
+  const img = document.getElementById('headerLogo');
+  if (!img) return;
+  if (url) { img.src = url; img.style.display = 'inline-block'; }
+  else { img.removeAttribute('src'); img.style.display = 'none'; }
 }
-function removeLogo() {
-  document.getElementById('sLogoUrl').value = '';
-  document.getElementById('sLogoFile').value = '';
+function setLogoPreview(url) {
   const img = document.getElementById('sLogoPreview');
-  img.src = ''; img.style.display = 'none';
+  document.getElementById('sLogoUrl').value = url || '';
+  if (url) { img.src = url; img.style.display = 'inline-block'; }
+  else { img.removeAttribute('src'); img.style.display = 'none'; }
+}
+function setLogoStatus(msg, isError) {
+  const el = document.getElementById('logoStatus');
+  el.textContent = msg;
+  el.style.color = isError ? 'var(--danger)' : 'var(--color-4)';
+}
+async function saveLogoUrl(url) {
+  const { data: existing, error: selErr } = await sb.from('settings').select('id').eq('id', 1).maybeSingle();
+  if (selErr) throw selErr;
+  const res = existing
+    ? await sb.from('settings').update({ logo_url: url }).eq('id', 1)
+    : await sb.from('settings').insert({ id: 1, logo_url: url });
+  if (res.error) throw res.error;
+}
+async function uploadLogoFile(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const prevUrl = state.settings.logoUrl || '';
+  if (!isConfigured) { setLogoStatus('Supabase غير متصل، مش هينفع الرفع.', true); input.value = ''; return; }
+  if (!LOGO_EXT[file.type]) { setLogoStatus('نوع الملف غير مدعوم. استخدم PNG أو JPG أو WebP أو SVG.', true); input.value = ''; return; }
+  if (file.size >= LOGO_MAX_BYTES) { setLogoStatus('حجم الملف لازم يكون أقل من 2MB.', true); input.value = ''; return; }
+
+  setLogoStatus('جاري رفع اللوجو...', false);
+  const path = `mohandes-logo-${Date.now()}.${LOGO_EXT[file.type]}`;
+  try {
+    const { error: upErr } = await sb.storage.from(LOGO_BUCKET).upload(path, file, { upsert: true, contentType: file.type });
+    if (upErr) throw upErr;
+    const url = sb.storage.from(LOGO_BUCKET).getPublicUrl(path).data.publicUrl;
+    await saveLogoUrl(url);
+    state.settings.logoUrl = url;
+    setHeaderLogo(url);
+    setLogoPreview(url);
+    input.value = '';
+    setLogoStatus('تم رفع اللوجو وحفظه بنجاح.', false);
+    showToast('تم تحديث اللوجو');
+  } catch (err) {
+    setLogoPreview(prevUrl);
+    setLogoStatus('فشل رفع اللوجو: ' + (err && err.message ? err.message : 'خطأ غير معروف'), true);
+    showToast('فشل رفع اللوجو: ' + (err && err.message ? err.message : ''));
+    input.value = '';
+  }
+}
+async function removeLogo() {
+  if (!isConfigured) { setLogoStatus('Supabase غير متصل.', true); return; }
+  try {
+    await saveLogoUrl('');
+    state.settings.logoUrl = '';
+    setHeaderLogo('');
+    setLogoPreview('');
+    document.getElementById('sLogoFile').value = '';
+    setLogoStatus('تم حذف اللوجو.', false);
+  } catch (err) {
+    setLogoStatus('فشل حذف اللوجو: ' + (err && err.message ? err.message : 'خطأ غير معروف'), true);
+  }
 }
 function loadSettingsForm() {
   const s = state.settings;
   document.getElementById('sFacebook').value = s.social?.facebook || '';
   document.getElementById('sTiktok').value = s.social?.tiktok || '';
   document.getElementById('sInstagram').value = s.social?.instagram || '';
-  document.getElementById('sLogoUrl').value = s.logoUrl || '';
-  const logoImg = document.getElementById('sLogoPreview');
-  logoImg.src = s.logoUrl || ''; logoImg.style.display = s.logoUrl ? 'inline-block' : 'none';
+  setLogoPreview(s.logoUrl || '');
   document.getElementById('sNameAr').value = s.nameAr;
   document.getElementById('sNameEn').value = s.nameEn;
   document.getElementById('sAdminEmail').value = s.adminEmail;
@@ -1787,16 +1843,8 @@ function loadSettingsForm() {
   document.getElementById('sGlobalDiscount').value = s.globalDiscount ?? 0;
 }
 async function saveSettings() {
-  let logoUrl = document.getElementById('sLogoUrl').value;
-  const logoFile = document.getElementById('sLogoFile').files[0];
-  if (logoFile && isConfigured) {
-    const fileName = `logo_${Date.now()}_${logoFile.name.replace(/[^a-zA-Z0-9._-]/g, '')}`;
-    const { error: upErr } = await sb.storage.from(IMAGE_BUCKET).upload(fileName, logoFile, { upsert: true });
-    if (upErr) { showToast('فشل رفع اللوجو: ' + upErr.message); return; }
-    logoUrl = sb.storage.from(IMAGE_BUCKET).getPublicUrl(fileName).data.publicUrl;
-  }
   const payload = {
-    logo_url: logoUrl,
+    logo_url: state.settings.logoUrl || '',
     social_facebook: document.getElementById('sFacebook').value.trim(),
     social_tiktok: document.getElementById('sTiktok').value.trim(),
     social_instagram: document.getElementById('sInstagram').value.trim(),

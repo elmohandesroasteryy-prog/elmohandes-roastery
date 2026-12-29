@@ -195,6 +195,15 @@
     .offer-card h3 { color: #96281b; padding-inline-end: 56px; }
     .offer-card .price-old { text-decoration: line-through; text-decoration-thickness: 2px; opacity: 0.8; color: #7a5a56; }
     .offer-card .price-new { color: var(--danger); font-size: 1.22rem; }
+    .offer-card { overflow: hidden; min-width: 0; }
+    .offer-img { margin: -18px -18px 14px; aspect-ratio: 16 / 10; background: var(--color-2); overflow: hidden; }
+    .offer-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .offer-card h3.offer-info { font-size: 1.05rem; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+    .offer-card .offer-img + h3.offer-info { padding-inline-end: 0; }
+    .offer-prices { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 8px; }
+    .admin-offer-main { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+    .admin-offer-main > div { min-width: 0; overflow-wrap: anywhere; }
+    .admin-offer-thumb { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; background: var(--color-2); flex-shrink: 0; }
     .offer-badge {
       position: absolute; top: 12px; inset-inline-end: 12px; z-index: 1;
       background: var(--danger); color: #fff; font-size: 0.78rem; font-weight: 700; padding: 2px 8px; border-radius: 99px;
@@ -738,12 +747,15 @@
 
     <div id="ed-offers" style="display:none;">
       <div class="form-grid">
-        <div class="form-group"><label>عنوان العرض (عربي)</label><input id="oTitleAr" /></div>
-        <div class="form-group"><label>Offer Title (EN)</label><input id="oTitleEn" /></div>
-        <div class="form-group"><label>السعر قبل الخصم</label><input type="number" id="oOld" /></div>
-        <div class="form-group"><label>السعر بعد الخصم</label><input type="number" id="oNew" /></div>
+        <div class="form-group" style="grid-column:1 / -1;"><label for="oInfo">معلومات العرض</label><textarea id="oInfo" rows="3" placeholder="مثال: خصم على كيلو المكسرات المشكلة لفترة محدودة"></textarea></div>
+        <div class="form-group"><label for="oOld">السعر قبل الخصم</label><input type="number" id="oOld" min="0" step="any" /></div>
+        <div class="form-group"><label for="oNew">السعر بعد الخصم</label><input type="number" id="oNew" min="0" step="any" /></div>
+        <div class="form-group" style="grid-column:1 / -1;"><label for="oImg">صورة العرض (رابط URL أو رفع مباشر)</label>
+          <input type="url" id="oImg" dir="ltr" placeholder="https://..." />
+          <input type="file" id="oImgFile" accept="image/*" aria-label="رفع صورة العرض" />
+        </div>
       </div>
-      <button class="btn-primary" style="margin-bottom:14px;" onclick="addOffer()">إضافة العرض</button>
+      <button class="btn-primary" id="addOfferBtn" style="margin-bottom:14px;" onclick="addOffer()">إضافة العرض</button>
       <div id="adminOffersList"></div>
     </div>
 
@@ -984,8 +996,9 @@ async function loadPublicData() {
     }
     if (offRes.data) {
       state.offers = offRes.data.map(o => ({
-        id: o.id, titleAr: o.title_ar, titleEn: o.title_en,
-        oldPrice: Number(o.old_price), newPrice: Number(o.new_price)
+        id: o.id, titleAr: o.title_ar || '', titleEn: o.title_en || '',
+        oldPrice: Number(o.old_price) || 0, newPrice: Number(o.new_price) || 0,
+        img: o.img_url || ''
       }));
     }
     if (revRes.data) state.reviews = revRes.data;
@@ -1202,12 +1215,28 @@ function renderHomeCats() {
 
 }
 
+function escapeHtml(v) {
+  return String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+function offerText(o) {
+  return (lang === 'ar' ? (o.titleAr || o.titleEn) : (o.titleEn || o.titleAr)) || '';
+}
+function offerDiscountPct(o) {
+  if (!(o.oldPrice > 0) || !(o.newPrice < o.oldPrice)) return 0;
+  return Math.round(((o.oldPrice - o.newPrice) / o.oldPrice) * 100);
+}
+
 function renderOffers() {
   document.getElementById('homeOffersGrid').innerHTML = state.offers.map(o => {
-    const pct = Math.round(((o.oldPrice - o.newPrice) / o.oldPrice) * 100);
-    return `<div class="offer-card"><div class="offer-badge">-${pct}%</div>
-      <h3>${lang === 'ar' ? o.titleAr : o.titleEn}</h3>
-      <div style="margin-top:8px;"><span class="price-old">${o.oldPrice} ${cur()}</span><span class="price-new">${o.newPrice} ${cur()}</span></div></div>`;
+    const pct = offerDiscountPct(o);
+    const text = escapeHtml(offerText(o));
+    const imgHtml = o.img
+      ? `<div class="offer-img"><img src="${escapeHtml(o.img)}" alt="${text}" loading="lazy" onerror="this.parentElement.remove()"></div>`
+      : '';
+    const oldHtml = pct > 0 ? `<span class="price-old">${o.oldPrice} ${cur()}</span>` : '';
+    return `<div class="offer-card">${pct > 0 ? `<div class="offer-badge"><bdi dir="ltr">-${pct}%</bdi></div>` : ''}
+      ${imgHtml}<h3 class="offer-info">${text}</h3>
+      <div class="offer-prices">${oldHtml}<span class="price-new">${o.newPrice} ${cur()}</span></div></div>`;
   }).join('') || `<p>${lang === 'ar' ? 'لا توجد عروض حالياً.' : 'No active offers.'}</p>`;
 }
 
@@ -1827,19 +1856,63 @@ async function delProd(id) {
 }
 
 function renderAdminOffers() {
-  document.getElementById('adminOffersList').innerHTML = state.offers.map(o => `
-    <div class="admin-item"><div><strong>${o.titleAr}</strong> (${o.oldPrice} ← ${o.newPrice} ج.م)</div>
-    <button class="btn-danger" onclick="delOffer(${o.id})">حذف</button></div>`).join('');
+  document.getElementById('adminOffersList').innerHTML = state.offers.map(o => {
+    const pct = offerDiscountPct(o);
+    const thumb = o.img
+      ? `<img class="admin-offer-thumb" src="${escapeHtml(o.img)}" alt="" onerror="this.remove()">`
+      : '';
+    return `<div class="admin-item">
+      <div class="admin-offer-main">${thumb}
+        <div><strong>${escapeHtml(o.titleAr || o.titleEn)}</strong><br>
+        <small>قبل: ${o.oldPrice} ج.م | بعد: ${o.newPrice} ج.م${pct > 0 ? ` | خصم ${pct}%` : ''}</small></div>
+      </div>
+      <button class="btn-danger" onclick="delOffer(${o.id})">حذف</button></div>`;
+  }).join('');
 }
 async function addOffer() {
-  const payload = {
-    title_ar: document.getElementById('oTitleAr').value,
-    title_en: document.getElementById('oTitleEn').value || document.getElementById('oTitleAr').value,
-    old_price: Number(document.getElementById('oOld').value),
-    new_price: Number(document.getElementById('oNew').value)
-  };
-  if (isConfigured) await sb.from('offers').insert(payload);
-  await loadPublicData(); renderAdminOffers();
+  const info = document.getElementById('oInfo').value.trim();
+  const oldRaw = document.getElementById('oOld').value.trim();
+  const newRaw = document.getElementById('oNew').value.trim();
+  const oldPrice = Number(oldRaw);
+  const newPrice = Number(newRaw);
+  let imgUrl = document.getElementById('oImg').value.trim();
+  const file = document.getElementById('oImgFile').files[0];
+
+  if (!info) { showToast('برجاء إدخال معلومات العرض'); return; }
+  if (!oldRaw || !newRaw || !(oldPrice > 0) || !(newPrice >= 0) || !(newPrice < oldPrice)) {
+    showToast('السعر بعد الخصم لازم يكون أقل من السعر قبل الخصم'); return;
+  }
+  if (!file && imgUrl && !/^https?:\/\//i.test(imgUrl)) { showToast('رابط الصورة لازم يبدأ بـ http أو https'); return; }
+
+  const btn = document.getElementById('addOfferBtn');
+  btn.disabled = true;
+  try {
+    if (isConfigured) {
+      // العمود القديم title_ar / title_en يحمل نص معلومات العرض
+      const payload = { title_ar: info, title_en: info, old_price: oldPrice, new_price: newPrice };
+      if (file || imgUrl) {
+        const { error: colErr } = await sb.from('offers').select('img_url').limit(1);
+        if (colErr) throw new Error('تأكد من وجود عمود img_url في جدول offers — ' + colErr.message);
+        if (file) {
+          const fileName = `offer_${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '')}`;
+          const { error: upErr } = await sb.storage.from(IMAGE_BUCKET).upload(fileName, file, { upsert: true });
+          if (upErr) throw new Error('فشل رفع الصورة: ' + upErr.message);
+          imgUrl = sb.storage.from(IMAGE_BUCKET).getPublicUrl(fileName).data.publicUrl;
+        }
+        payload.img_url = imgUrl;
+      }
+      const { error } = await sb.from('offers').insert(payload);
+      if (error) throw error;
+    }
+    ['oInfo', 'oOld', 'oNew', 'oImg', 'oImgFile'].forEach(i => document.getElementById(i).value = '');
+    await loadPublicData();
+    renderAdminOffers();
+    showToast('تمت إضافة العرض بنجاح');
+  } catch (err) {
+    showToast('خطأ: ' + (err && err.message ? err.message : 'خطأ غير معروف'));
+  } finally {
+    btn.disabled = false;
+  }
 }
 async function delOffer(id) {
   if (isConfigured) await sb.from('offers').delete().eq('id', id);

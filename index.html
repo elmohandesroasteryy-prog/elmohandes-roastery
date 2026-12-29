@@ -190,12 +190,12 @@
       padding: 18px; position: relative;
       box-shadow: 0 8px 22px rgba(192, 57, 43, 0.14);
       transition: transform 0.2s, box-shadow 0.2s;
+      overflow: hidden; min-width: 0; display: flex; flex-direction: column;
     }
     .offer-card:hover { transform: translateY(-2px); box-shadow: 0 12px 26px rgba(192, 57, 43, 0.2); }
     .offer-card h3 { color: #96281b; padding-inline-end: 56px; }
     .offer-card .price-old { text-decoration: line-through; text-decoration-thickness: 2px; opacity: 0.8; color: #7a5a56; }
     .offer-card .price-new { color: var(--danger); font-size: 1.22rem; }
-    .offer-card { overflow: hidden; min-width: 0; display: flex; flex-direction: column; }
     .offer-add-btn { width: 100%; margin-top: auto; padding: 10px; }
     .offer-card .offer-prices { margin-bottom: 14px; }
     .offer-img { flex-shrink: 0; margin: -18px -18px 14px; aspect-ratio: 16 / 10; background: var(--color-2); overflow: hidden; }
@@ -380,15 +380,12 @@
       color: #555;
     }
     @media (max-width: 820px) {
-      /* header: keep every tab label whole, wrap tabs instead of cutting them */
       .nav-inner { justify-content: center; }
       .nav-tabs { flex-wrap: wrap; justify-content: center; gap: 6px; overflow-x: visible; max-width: 100%; }
       .nav-tab { flex-shrink: 1; white-space: nowrap; font-size: 0.82rem; padding: 6px 9px; }
 
-      /* sidebar category labels: wrap, never cut */
       .side-cat-btn > span:first-child { min-width: 0; white-space: normal; overflow-wrap: anywhere; font-size: 0.92rem; }
 
-      /* product grid: two equal columns that never stretch */
       .products-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
       .card { min-width: 0; max-width: 100%; height: 100%; }
       .card-img { height: 140px; }
@@ -405,7 +402,6 @@
       .card-body > .btn-primary { margin-top: auto; width: 100%; font-size: 0.85rem; padding: 8px 6px; }
     }
     @media (max-width: 820px) {
-      /* header: brand + actions on row 1, tabs as one compact swipeable row below */
       .nav-inner { flex-wrap: wrap; justify-content: space-between; row-gap: 6px; }
       .nav-tabs {
         order: 3; width: 100%; flex-wrap: nowrap; justify-content: flex-start;
@@ -415,7 +411,6 @@
       .nav-tab { font-size: 0.78rem; padding: 5px 8px; }
       .nav-actions { gap: 6px; }
 
-      /* store: one full-width column that cannot grow past the screen */
       .view-section { padding: 0 12px; }
       .store-layout { grid-template-columns: minmax(0, 1fr); }
       .store-layout > *, .view-section > *, .products-grid > * { min-width: 0; max-width: 100%; }
@@ -426,7 +421,7 @@
     .brand-logo { height: 36px; width: auto; max-width: 48px; object-fit: contain; margin-inline-end: 8px; vertical-align: middle; flex-shrink: 0; }
     .social-links { display: flex; flex-direction: column; gap: 8px; }
     .social-links a { margin-bottom: 0; }
-  
+
 /* ===== Delivery fee & notice ===== */
 .cart-breakdown { margin: 14px 0; background: var(--color-2); border-radius: 10px; padding: 10px 14px; }
 .cb-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.95rem; padding: 4px 0; }
@@ -532,12 +527,12 @@
     <div class="contact-card">
       <h3 id="cPhoneTitle">رقم الهاتف والواتساب</h3>
       <p style="margin:8px 0;"><a id="cPhoneLink" href="tel:+201000000000" style="color:var(--color-4); font-weight:800; text-decoration:none;">+20 100 000 0000</a></p>
-      <a id="cWaLink" href="https://wa.me/201000000000" target="_blank" class="btn-primary" style="display:inline-block; text-decoration:none;">💬 <span id="cWaBtnText">واتساب مباشر</span></a>
+      <a id="cWaLink" href="https://wa.me/201000000000" target="_blank" rel="noopener noreferrer" class="btn-primary" style="display:inline-block; text-decoration:none;">💬 <span id="cWaBtnText">واتساب مباشر</span></a>
     </div>
     <div class="contact-card">
       <h3 id="cLocTitle">العنوان والموقع</h3>
       <p id="cAddrText" style="margin:8px 0;">القاهرة، مصر</p>
-      <a id="cMapLink" href="https://maps.google.com" target="_blank" class="btn-outline" style="display:inline-block; text-decoration:none;">📍 <span id="cMapBtnText">خرائط جوجل</span></a>
+      <a id="cMapLink" href="https://maps.google.com" target="_blank" rel="noopener noreferrer" class="btn-outline" style="display:inline-block; text-decoration:none;">📍 <span id="cMapBtnText">خرائط جوجل</span></a>
     </div>
     <div class="contact-card">
       <h3 id="cEmailTitle">البريد الإلكتروني</h3>
@@ -582,13 +577,13 @@
     <div>
       <h3 id="fContactTitle">معلومات التواصل</h3>
       <p>📞 <a id="fPhoneLink" href="tel:+201000000000">+20 100 000 0000</a></p><br>
-      <p>💬 <a id="fWaLink" href="https://wa.me/201000000000" target="_blank">واتساب مباشر</a></p><br>
+      <p>💬 <a id="fWaLink" href="https://wa.me/201000000000" target="_blank" rel="noopener noreferrer">واتساب مباشر</a></p><br>
       <p>✉️ <a id="fEmailLink" href="mailto:admin@almohandes.com">admin@almohandes.com</a></p>
     </div>
     <div>
       <h3 id="fLocTitle">الموقع والعنوان</h3>
       <p id="fAddrText">القاهرة، مصر</p><br>
-      <a id="fMapLink" href="https://maps.google.com" target="_blank">📍 عرض الموقع على خرائط جوجل</a>
+      <a id="fMapLink" href="https://maps.google.com" target="_blank" rel="noopener noreferrer">📍 عرض الموقع على خرائط جوجل</a>
     </div>
     <div>
       <h3 id="fLinksTitle">روابط سريعة</h3>
@@ -640,7 +635,7 @@
       <h3 style="color:var(--color-5);" id="okTitle">✅ تم تسجيل طلبك بنجاح!</h3>
       <p style="margin:8px 0;"><span id="okNumL">رقم الطلب:</span> <strong id="lastOrderNum"></strong></p>
       <div id="okBreakdown" style="margin:6px 0; font-size:0.92rem;"></div>
-      <a id="notifyWaBtn" href="#" target="_blank" class="btn-primary" style="display:inline-block; margin-top:8px; text-decoration:none;">💬 إرسال تأكيد عبر واتساب</a>
+      <a id="notifyWaBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn-primary" style="display:inline-block; margin-top:8px; text-decoration:none;">💬 إرسال تأكيد عبر واتساب</a>
     </div>
   </div>
 </div>
@@ -862,6 +857,33 @@ const categories = [
   { id: 'sweets', ar: 'الحلويات', en: 'Sweets', icon: '🍬', img: 'https://oxgxbfhbjtkswderccnh.supabase.co/storage/v1/object/public/product-images/cat-sweets.png' }
 ];
 
+function escapeHtml(v) {
+  return String(v ?? '').replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+}
+
+function safeUrl(u) {
+  const v = String(u || '').trim();
+  if (!v) return '';
+  try {
+    const parsed = new URL(v, window.location.origin);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return parsed.href;
+  } catch (_) {}
+  return '';
+}
+
+function normUrl(u) {
+  const raw = String(u || '').trim();
+  if (!raw) return '#';
+  const withProto = /^https?:\/\//i.test(raw) ? raw : 'https://' + raw;
+  return safeUrl(withProto) || '#';
+}
+
+function safePhoneDigits(phone) {
+  return String(phone || '').replace(/[^0-9]/g, '');
+}
+
 let searchQuery = '';
 
 window.toggleProductSearch = function () {
@@ -952,14 +974,12 @@ let brandClicks = 0, brandTimer = null;
 
 function cur() { return lang === 'ar' ? 'ج.م' : 'EGP'; }
 
-// Safe parse: null/empty/invalid -> default 25; negative -> 0; rounded to 2 decimals
 function parseDeliveryFee(v) {
   if (v === null || v === undefined || String(v).trim() === '') return DEFAULT_DELIVERY_FEE;
   const n = Number(v);
   if (!Number.isFinite(n)) return DEFAULT_DELIVERY_FEE;
   return Math.max(0, Math.round(n * 100) / 100);
 }
-// Active fee in the current state: 0 when Free Delivery is on
 function getDeliveryFee() {
   const s = state.settings;
   if (s.deliveryEnabled === false) return 0;
@@ -1056,7 +1076,8 @@ function toggleLang() {
 function renderAll() {
   const s = state.settings;
   const isAr = lang === 'ar';
-  document.getElementById('brandText').innerHTML = (isAr ? s.nameAr : s.nameEn) + ` <span>${isAr ? 'Al-Mohandes' : 'محمصة المهندس'}</span>`;
+  const brandName = escapeHtml(isAr ? s.nameAr : s.nameEn);
+  document.getElementById('brandText').innerHTML = brandName + ` <span>${isAr ? 'Al-Mohandes' : 'محمصة المهندس'}</span>`;
   setHeaderLogo(s.logoUrl || '');
   renderSocialLinks();
   document.getElementById('tHome').textContent = isAr ? 'الرئيسية' : 'Home';
@@ -1081,11 +1102,12 @@ function renderAll() {
   document.getElementById('cLocTitle').textContent = isAr ? 'العنوان والموقع' : 'Location & Address';
   document.getElementById('cMapBtnText').textContent = isAr ? 'خرائط جوجل' : 'Google Maps';
   document.getElementById('cEmailTitle').textContent = isAr ? 'البريد الإلكتروني' : 'Email';
+  const digits = safePhoneDigits(s.phone);
   document.getElementById('cPhoneLink').textContent = s.phone;
-  document.getElementById('cPhoneLink').href = 'tel:' + s.phone;
-  document.getElementById('cWaLink').href = 'https://wa.me/' + s.phone.replace(/[^0-9]/g, '');
+  document.getElementById('cPhoneLink').href = 'tel:' + (digits ? '+' + digits : '');
+  document.getElementById('cWaLink').href = 'https://wa.me/' + digits;
   document.getElementById('cAddrText').textContent = isAr ? s.addrAr : s.addrEn;
-  document.getElementById('cMapLink').href = s.mapUrl;
+  document.getElementById('cMapLink').href = normUrl(s.mapUrl);
   document.getElementById('cEmailText').textContent = s.adminEmail;
 
   document.getElementById('reviewsTitle').textContent = isAr ? 'آراء زبائننا' : 'Customer Reviews';
@@ -1101,15 +1123,15 @@ function renderAll() {
     : 'Fresh daily roasting — nuts, seeds, crackers, pure honey, chocolate & sweets in Egypt.';
   document.getElementById('fContactTitle').textContent = isAr ? 'معلومات التواصل' : 'Contact Info';
   document.getElementById('fPhoneLink').textContent = s.phone;
-  document.getElementById('fPhoneLink').href = 'tel:' + s.phone;
+  document.getElementById('fPhoneLink').href = 'tel:' + (digits ? '+' + digits : '');
   document.getElementById('fWaLink').textContent = isAr ? 'واتساب مباشر' : 'Direct WhatsApp';
-  document.getElementById('fWaLink').href = 'https://wa.me/' + s.phone.replace(/[^0-9]/g, '');
+  document.getElementById('fWaLink').href = 'https://wa.me/' + digits;
   document.getElementById('fEmailLink').textContent = s.adminEmail;
-  document.getElementById('fEmailLink').href = 'mailto:' + s.adminEmail;
+  document.getElementById('fEmailLink').href = 'mailto:' + encodeURIComponent(String(s.adminEmail || '').trim());
   document.getElementById('fLocTitle').textContent = isAr ? 'الموقع والعنوان' : 'Location';
   document.getElementById('fAddrText').textContent = isAr ? s.addrAr : s.addrEn;
   document.getElementById('fMapLink').textContent = isAr ? '📍 عرض الموقع على خرائط جوجل' : '📍 View on Google Maps';
-  document.getElementById('fMapLink').href = s.mapUrl;
+  document.getElementById('fMapLink').href = normUrl(s.mapUrl);
   document.getElementById('fLinksTitle').textContent = isAr ? 'روابط سريعة' : 'Quick Links';
   document.getElementById('flHome').textContent = isAr ? 'الرئيسية' : 'Home';
   document.getElementById('flStore').textContent = isAr ? 'المتجر' : 'Store';
@@ -1179,8 +1201,9 @@ function renderFavorites() {
 }
 
 function categoryIconHtml(c, imgClass) {
-  if (!c.img) return `<span class="icon">${c.icon}</span>`;
-  return `<img src="${c.img}" alt="" class="${imgClass}" onerror="this.style.display='none';this.nextElementSibling.style.display=''"><span class="icon" style="display:none">${c.icon}</span>`;
+  const safeSrc = safeUrl(c.img);
+  if (!safeSrc) return `<span class="icon">${escapeHtml(c.icon)}</span>`;
+  return `<img src="${escapeHtml(safeSrc)}" alt="" class="${imgClass}" onerror="this.style.display='none';this.nextElementSibling.style.display=''"><span class="icon" style="display:none">${escapeHtml(c.icon)}</span>`;
 }
 
 function scrollToStoreGrid() {
@@ -1192,16 +1215,12 @@ function scrollToStoreGrid() {
   window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
 }
 
-function normUrl(u) {
-  const v = String(u || '').trim();
-  return /^https?:\/\//i.test(v) ? v : 'https://' + v;
-}
 function renderSocialLinks() {
   const soc = state.settings.social || {};
   const items = [['facebook', '📘 Facebook'], ['tiktok', '🎵 TikTok'], ['instagram', '📸 Instagram']]
     .filter(([k]) => soc[k]);
   document.getElementById('fSocial').innerHTML = items.map(([k, label]) =>
-    `<a href="${normUrl(soc[k])}" target="_blank" rel="noopener noreferrer">${label}</a>`).join('');
+    `<a href="${escapeHtml(normUrl(soc[k]))}" target="_blank" rel="noopener noreferrer">${label}</a>`).join('');
   document.getElementById('fSocialWrap').style.display = items.length ? 'block' : 'none';
 }
 
@@ -1210,16 +1229,12 @@ function renderHomeCats() {
   grid.innerHTML = categories.map(c => {
     const iconHtml = categoryIconHtml(c, 'cat-img');
     return `
-      <div class="cat-icon-card" onclick="activeCat='${c.id}'; activeSub='all'; showView('store');">
-        ${iconHtml}<span class="label">${lang === 'ar' ? c.ar : c.en}</span>
+      <div class="cat-icon-card" onclick="activeCat='${escapeHtml(c.id)}'; activeSub='all'; showView('store');">
+        ${iconHtml}<span class="label">${escapeHtml(lang === 'ar' ? c.ar : c.en)}</span>
       </div>`;
   }).join('');
-
 }
 
-function escapeHtml(v) {
-  return String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-}
 function offerText(o) {
   return (lang === 'ar' ? (o.titleAr || o.titleEn) : (o.titleEn || o.titleAr)) || '';
 }
@@ -1232,20 +1247,23 @@ function renderOffers() {
   document.getElementById('homeOffersGrid').innerHTML = state.offers.map(o => {
     const pct = offerDiscountPct(o);
     const text = escapeHtml(offerText(o));
-    const imgHtml = o.img
-      ? `<div class="offer-img"><img src="${escapeHtml(o.img)}" alt="${text}" loading="lazy" onerror="this.parentElement.remove()"></div>`
+    const safeImg = safeUrl(o.img);
+    const imgHtml = safeImg
+      ? `<div class="offer-img"><img src="${escapeHtml(safeImg)}" alt="${text}" loading="lazy" onerror="this.parentElement.remove()"></div>`
       : '';
     const oldHtml = pct > 0 ? `<span class="price-old">${o.oldPrice} ${cur()}</span>` : '';
     return `<div class="offer-card">${pct > 0 ? `<div class="offer-badge"><bdi dir="ltr">-${pct}%</bdi></div>` : ''}
       ${imgHtml}<h3 class="offer-info">${text}</h3>
       <div class="offer-prices">${oldHtml}<span class="price-new">${o.newPrice} ${cur()}</span></div>
-      <button type="button" class="btn-primary offer-add-btn" ${o.newPrice > 0 ? '' : 'disabled'} onclick="addOfferToCart('${o.id}')">${lang === 'ar' ? 'أضف العرض إلى السلة' : 'Add Offer to Cart'}</button></div>`;
+      <button type="button" class="btn-primary offer-add-btn" ${o.newPrice > 0 ? '' : 'disabled'} onclick="addOfferToCart('${escapeHtml(o.id)}')">${lang === 'ar' ? 'أضف العرض إلى السلة' : 'Add Offer to Cart'}</button></div>`;
   }).join('') || `<p>${lang === 'ar' ? 'لا توجد عروض حالياً.' : 'No active offers.'}</p>`;
 }
 
 function productCardHtml(p) {
   const isAr = lang === 'ar';
-  const imgHtml = p.img ? `<img src="${p.img}" alt="">` : `<span style="font-size:2.2rem;">${categories.find(c=>c.id===p.cat)?.icon || '🥜'}</span>`;
+  const safeImg = safeUrl(p.img);
+  const fallbackIcon = escapeHtml(categories.find(c => c.id === p.cat)?.icon || '🥜');
+  const imgHtml = safeImg ? `<img src="${escapeHtml(safeImg)}" alt="">` : `<span style="font-size:2.2rem;">${fallbackIcon}</span>`;
   const isFav = favorites.includes(p.id);
   const badge = !p.inStock
     ? `<div class="stock-badge">${isAr ? 'نفذت الكمية' : 'Out of Stock'}</div>`
@@ -1270,8 +1288,8 @@ function productCardHtml(p) {
   return `<div class="card ${!p.inStock ? 'out-of-stock' : ''}">
     <div class="card-img">${badge}${imgHtml}<button type="button" class="fav-btn ${isFav ? 'active' : ''}" data-id="${p.id}" aria-pressed="${isFav}" aria-label="${isAr ? 'مفضلة' : 'Favorite'}" onclick="toggleFavorite(${p.id})">${isFav ? '♥' : '♡'}</button></div>
     <div class="card-body">
-      <div class="card-title">${isAr ? p.nameAr : (p.nameEn || p.nameAr)}</div>
-      <div class="card-desc">${isAr ? (p.descAr || '') : (p.descEn || p.descAr || '')}</div>
+      <div class="card-title">${escapeHtml(isAr ? p.nameAr : (p.nameEn || p.nameAr))}</div>
+      <div class="card-desc">${escapeHtml(isAr ? (p.descAr || '') : (p.descEn || p.descAr || ''))}</div>
       <div class="weight-row">${selectorHtml}<div class="card-price">${priceHtml(initialPrice)}</div></div>
       <button class="btn-primary" ${!p.inStock ? 'disabled' : ''} onclick="addToCartFromCard(this, ${p.id})">
         ${!p.inStock ? (isAr ? 'نفذت الكمية' : 'Out of Stock') : (isAr ? 'أضف إلى السلة' : 'Add to Cart')}
@@ -1317,7 +1335,7 @@ function renderSubCatBar() {
   if (!subs.length) { bar.innerHTML = ''; return; }
   const pills = [['all', isAr ? 'الكل' : 'All'], ...subs.map(s => [s, s])];
   bar.innerHTML = pills.map(([v, label]) =>
-    `<button class="subcat-pill ${activeSub === v ? 'active' : ''}" onclick="setSubCat('${v}')">${label}</button>`
+    `<button class="subcat-pill ${activeSub === v ? 'active' : ''}" onclick="setSubCat('${escapeHtml(v)}')">${escapeHtml(label)}</button>`
   ).join('');
 }
 
@@ -1329,12 +1347,12 @@ function renderSidebar() {
     const subs = [...new Set(state.products.filter(x => x.cat === c.id).map(x => x.sub))];
     const isAct = activeCat === c.id;
     const isOpen = openCats.has(c.id);
-    html += `<button class="side-cat-btn ${isAct ? 'active' : ''}" onclick="selectCat('${c.id}')">
-      <span>${categoryIconHtml(c, 'side-cat-img')} ${isAr ? c.ar : c.en}</span>${subs.length ? `<span class="side-cat-toggle ${isOpen ? 'open' : ''}" onclick="event.stopPropagation();toggleCatOpen('${c.id}')">▾</span>` : '<span></span>'}</button>`;
+    html += `<button class="side-cat-btn ${isAct ? 'active' : ''}" onclick="selectCat('${escapeHtml(c.id)}')">
+      <span>${categoryIconHtml(c, 'side-cat-img')} ${escapeHtml(isAr ? c.ar : c.en)}</span>${subs.length ? `<span class="side-cat-toggle ${isOpen ? 'open' : ''}" onclick="event.stopPropagation();toggleCatOpen('${escapeHtml(c.id)}')">▾</span>` : '<span></span>'}</button>`;
     if (subs.length && isOpen) {
       html += `<div class="side-sub-list">
-        <button class="side-sub-btn ${isAct && activeSub === 'all' ? 'active' : ''}" onclick="activeCat='${c.id}';activeSub='all';renderSidebar();renderStoreProducts();scrollToStoreGrid();">${isAr ? 'الكل' : 'All'}</button>
-        ${subs.map(s => `<button class="side-sub-btn ${isAct && activeSub === s ? 'active' : ''}" onclick="activeCat='${c.id}';activeSub='${s}';renderSidebar();renderStoreProducts();scrollToStoreGrid();">• ${s}</button>`).join('')}
+        <button class="side-sub-btn ${isAct && activeSub === 'all' ? 'active' : ''}" onclick="activeCat='${escapeHtml(c.id)}';activeSub='all';renderSidebar();renderStoreProducts();scrollToStoreGrid();">${isAr ? 'الكل' : 'All'}</button>
+        ${subs.map(s => `<button class="side-sub-btn ${isAct && activeSub === s ? 'active' : ''}" onclick="activeCat='${escapeHtml(c.id)}';activeSub='${escapeHtml(s)}';renderSidebar();renderStoreProducts();scrollToStoreGrid();">• ${escapeHtml(s)}</button>`).join('')}
       </div>`;
     }
   });
@@ -1416,7 +1434,7 @@ function addOfferToCart(offerId) {
 }
 
 function getCartItemUnitPrice(item) {
-  if (item.isOffer) return item.price; // سعر العرض نهائي ولا يخضع للخصم العام
+  if (item.isOffer) return item.price;
   return applyDiscount((typeof item.basePrice === 'number') ? item.basePrice : item.price);
 }
 
@@ -1444,7 +1462,7 @@ function updateCartUI() {
     const discounted = getDiscountPct() > 0 && unit !== base;
     const struck = c.isOffer ? (c.oldPrice > unit ? c.oldPrice : null) : (discounted ? base : null);
     const name = escapeHtml(isAr ? c.nameAr : c.nameEn);
-    const label = c.isOffer ? (isAr ? 'عرض' : 'Offer') : c.wLabel;
+    const label = escapeHtml(c.isOffer ? (isAr ? 'عرض' : 'Offer') : c.wLabel);
     const unitHtml = struck !== null
       ? `<span class="price-old">${struck} ${cur()}</span>${unit} ${cur()}`
       : `${unit} ${cur()}`;
@@ -1496,7 +1514,7 @@ async function submitOrder() {
 
   const itemsText = pricedItems.map(i => `• ${i.nameAr} (${i.wLabel}) × ${i.qty} = ${roundMoney(i.price * i.qty)} ج.م`).join('\n');
   const waMsg = encodeURIComponent(`طلب جديد رقم #${orderNum}\nالاسم: ${name}\nالهاتف: ${phone1}\nالمدينة: ${city}\nالعنوان: ${address}\n\nالأصناف:\n${itemsText}\n\nالمجموع الفرعي: ${subtotal} ج.م\nرسوم التوصيل: ${deliveryFee > 0 ? deliveryFee + " ج.م" : "توصيل مجاني"}\nالإجمالي: ${total} ج.م`);
-  document.getElementById('notifyWaBtn').href = `https://wa.me/${state.settings.phone.replace(/[^0-9]/g, '')}?text=${waMsg}`;
+  document.getElementById('notifyWaBtn').href = `https://wa.me/${safePhoneDigits(state.settings.phone)}?text=${waMsg}`;
 
   document.getElementById('lastOrderNum').textContent = orderNum;
   document.getElementById('okBreakdown').innerHTML = `${isAr ? 'المجموع الفرعي' : 'Subtotal'}: ${subtotal} ${cur()}<br>${isAr ? 'رسوم التوصيل' : 'Delivery Fee'}: ${deliveryFee > 0 ? deliveryFee + ' ' + cur() : (isAr ? 'توصيل مجاني' : 'Free Delivery')}<br><strong>${isAr ? 'الإجمالي' : 'Total'}: ${total} ${cur()}</strong>`;
@@ -1525,18 +1543,21 @@ function renderReviewGate() {
   } else {
     gate.textContent = isAr ? 'شكراً! قيّمت كل طلباتك.' : 'Thank you! You have reviewed all your orders.';
   }
-  document.getElementById('revOrder').innerHTML = open.map(n => `<option value="${n}">#${n}</option>`).join('');
+  document.getElementById('revOrder').innerHTML = open.map(n => `<option value="${escapeHtml(n)}">#${escapeHtml(n)}</option>`).join('');
 }
 
 function renderReviews() {
-  document.getElementById('reviewsList').innerHTML = state.reviews.map(r => `
-    <div class="review-card"><strong>${r.name}</strong> <span style="color:#d4a017;">${'⭐'.repeat(r.stars)}</span><p style="margin-top:6px;">${r.text}</p></div>
-  `).join('');
+  document.getElementById('reviewsList').innerHTML = state.reviews.map(r => {
+    const stars = Math.min(5, Math.max(1, Number(r.stars) || 5));
+    return `
+    <div class="review-card"><strong>${escapeHtml(r.name)}</strong> <span style="color:#d4a017;">${'⭐'.repeat(stars)}</span><p style="margin-top:6px;">${escapeHtml(r.text)}</p></div>
+  `;
+  }).join('');
 }
 async function addReview() {
   const name = document.getElementById('revName').value.trim();
   const text = document.getElementById('revText').value.trim();
-  const stars = Number(document.getElementById('revStars').value);
+  const stars = Math.min(5, Math.max(1, Number(document.getElementById('revStars').value) || 5));
   const orderNum = document.getElementById('revOrder').value;
   if (!orderNum) { showToast(lang === 'ar' ? 'لازم تكون عندك طلب مرسل قبل التقييم' : 'You need a submitted order to review'); return; }
   if (!name || !text) { showToast(lang === 'ar' ? 'برجاء كتابة الاسم والرأي' : 'Enter name and review'); return; }
@@ -1632,11 +1653,12 @@ function renderHeroSlider() {
   if (heroSlideIndex >= slides.length) heroSlideIndex = 0;
 
   document.getElementById('heroSlidesContainer').innerHTML = slides.map((b, i) => {
-    const bgStyle = b.img ? `style="background-image:url('${b.img}')"` : '';
-    const tag = isAr ? (b.tagAr || b.tagEn) : (b.tagEn || b.tagAr);
-    const title = isAr ? (b.titleAr || b.titleEn) : (b.titleEn || b.titleAr);
-    const sub = isAr ? (b.subAr || b.subEn) : (b.subEn || b.subAr);
-    const btn = isAr ? (b.btnAr || 'تصفح المتجر') : (b.btnEn || 'Shop Now');
+    const safeImg = safeUrl(b.img);
+    const bgStyle = safeImg ? `style="background-image:url('${encodeURI(safeImg)}')"` : '';
+    const tag = escapeHtml(isAr ? (b.tagAr || b.tagEn) : (b.tagEn || b.tagAr));
+    const title = escapeHtml(isAr ? (b.titleAr || b.titleEn) : (b.titleEn || b.titleAr));
+    const sub = escapeHtml(isAr ? (b.subAr || b.subEn) : (b.subEn || b.subAr));
+    const btn = escapeHtml(isAr ? (b.btnAr || 'تصفح المتجر') : (b.btnEn || 'Shop Now'));
     return `
       <div class="hero-slide ${i === heroSlideIndex ? 'active' : ''}" ${bgStyle}>
         <div class="hero-slide-content">
@@ -1675,12 +1697,12 @@ function renderAdminBanners() {
   document.getElementById('adminBannersList').innerHTML = state.banners.map(b => `
     <div class="admin-item">
       <div>
-        <strong>${b.titleAr || b.titleEn}</strong>
+        <strong>${escapeHtml(b.titleAr || b.titleEn)}</strong>
         <small style="opacity:0.75;"> — ترتيب: ${b.sortOrder ?? 1} | ${b.active !== false ? 'مفعل' : 'مخفي'}</small>
       </div>
       <div style="display:flex; gap:6px;">
-        <button class="btn-outline" onclick="editBanner('${b.id}')">تعديل</button>
-        <button class="btn-danger" onclick="delBanner('${b.id}')">حذف</button>
+        <button class="btn-outline" onclick="editBanner('${escapeHtml(b.id)}')">تعديل</button>
+        <button class="btn-danger" onclick="delBanner('${escapeHtml(b.id)}')">حذف</button>
       </div>
     </div>`).join('');
 }
@@ -1708,7 +1730,7 @@ function resetBannerForm() {
 }
 async function saveBanner() {
   const idVal = document.getElementById('editBannerId').value;
-  let imgUrl = document.getElementById('bImg').value.trim();
+  let imgUrl = safeUrl(document.getElementById('bImg').value.trim());
   const file = document.getElementById('bImgFile').files[0];
   if (file && isConfigured) {
     const fileName = `banner_${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '')}`;
@@ -1766,13 +1788,13 @@ function renderAdminOrders() {
   document.getElementById('adminOrdersList').innerHTML = filtered.map(o => `
     <div class="order-card">
       <div style="display:flex; justify-content:space-between; flex-wrap:wrap;">
-        <strong>رقم الطلب: ${o.order_num}</strong>
-        <small>${new Date(o.created_at).toLocaleString('ar-EG')}</small>
+        <strong>رقم الطلب: ${escapeHtml(o.order_num)}</strong>
+        <small>${escapeHtml(new Date(o.created_at).toLocaleString('ar-EG'))}</small>
       </div>
-      <div>العميل: ${o.customer_name} | هاتف: ${o.phone1} ${o.phone2 ? '/ ' + o.phone2 : ''}</div>
-      <div>العنوان: ${o.city} — ${o.address}</div>
+      <div>العميل: ${escapeHtml(o.customer_name)} | هاتف: ${escapeHtml(o.phone1)} ${o.phone2 ? '/ ' + escapeHtml(o.phone2) : ''}</div>
+      <div>العنوان: ${escapeHtml(o.city)} — ${escapeHtml(o.address)}</div>
       <div style="margin:6px 0; font-size:0.88rem; background:var(--color-1); padding:8px; border-radius:8px;">
-        ${(o.items || []).map(i => `• ${escapeHtml(i.nameAr)} (${escapeHtml(i.wLabel)}) × ${i.qty} = ${roundMoney(i.price * i.qty)} ج.م`).join('<br>')}
+        ${(o.items || []).map(i => `• ${escapeHtml(i.nameAr)} (${escapeHtml(i.wLabel)}) × ${Number(i.qty) || 0} = ${roundMoney((Number(i.price) || 0) * (Number(i.qty) || 0))} ج.م`).join('<br>')}
       </div>
       ${o.subtotal != null ? `<div style="font-size:0.9rem;">المجموع الفرعي: ${o.subtotal} ج.م | التوصيل: ${Number(o.delivery_fee) > 0 ? o.delivery_fee + ' ج.م' : 'مجاني'}</div>` : ''}
       <strong>الإجمالي: ${o.final_total ?? o.total} ج.م</strong>
@@ -1783,7 +1805,7 @@ function renderAdminProducts() {
   document.getElementById('adminProductsList').innerHTML = state.products.map(p => {
     const info = p.unitType === 'piece' ? `${p.prices.piece} ج.م/حبة` : (p.unitType === 'honey250' ? `${p.prices[250]} ج.م/250 جم` : `100 جم: ${p.prices[100]} | كيلو: ${p.prices[1000]} ج.م`);
     return `<div class="admin-item">
-      <div><strong>${p.nameAr}</strong> — ${info} (${p.inStock ? 'متوفر' : 'نفذت الكمية'})</div>
+      <div><strong>${escapeHtml(p.nameAr)}</strong> — ${info} (${p.inStock ? 'متوفر' : 'نفذت الكمية'})</div>
       <div style="display:flex; gap:6px;">
         <button class="btn-outline" onclick="toggleStock(${p.id})">${p.inStock ? 'Out of Stock' : 'متوفر'}</button>
         <button class="btn-outline" onclick="editProd(${p.id})">تعديل</button>
@@ -1839,7 +1861,7 @@ async function saveProduct() {
       1000: p1000
     };
   }
-  let imgUrl = document.getElementById('pImg').value.trim();
+  let imgUrl = safeUrl(document.getElementById('pImg').value.trim());
   const file = document.getElementById('pImgFile').files[0];
   if (file && isConfigured) {
     const fileName = `${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '')}`;
@@ -1884,8 +1906,9 @@ async function delProd(id) {
 function renderAdminOffers() {
   document.getElementById('adminOffersList').innerHTML = state.offers.map(o => {
     const pct = offerDiscountPct(o);
-    const thumb = o.img
-      ? `<img class="admin-offer-thumb" src="${escapeHtml(o.img)}" alt="" onerror="this.remove()">`
+    const safeImg = safeUrl(o.img);
+    const thumb = safeImg
+      ? `<img class="admin-offer-thumb" src="${escapeHtml(safeImg)}" alt="" onerror="this.remove()">`
       : '';
     return `<div class="admin-item">
       <div class="admin-offer-main">${thumb}
@@ -1908,13 +1931,12 @@ async function addOffer() {
   if (!oldRaw || !newRaw || !(oldPrice > 0) || !(newPrice > 0) || !(newPrice < oldPrice)) {
     showToast('السعر بعد الخصم لازم يكون أقل من السعر قبل الخصم'); return;
   }
-  if (!file && imgUrl && !/^https?:\/\//i.test(imgUrl)) { showToast('رابط الصورة لازم يبدأ بـ http أو https'); return; }
+  if (!file && imgUrl && !safeUrl(imgUrl)) { showToast('رابط الصورة لازم يبدأ بـ http أو https'); return; }
 
   const btn = document.getElementById('addOfferBtn');
   btn.disabled = true;
   try {
     if (isConfigured) {
-      // العمود القديم title_ar / title_en يحمل نص معلومات العرض
       const payload = { title_ar: info, title_en: info, old_price: oldPrice, new_price: newPrice };
       if (file || imgUrl) {
         const { error: colErr } = await sb.from('offers').select('img_url').limit(1);
@@ -1925,7 +1947,7 @@ async function addOffer() {
           if (upErr) throw new Error('فشل رفع الصورة: ' + upErr.message);
           imgUrl = sb.storage.from(IMAGE_BUCKET).getPublicUrl(fileName).data.publicUrl;
         }
-        payload.img_url = imgUrl;
+        payload.img_url = safeUrl(imgUrl);
       }
       const { error } = await sb.from('offers').insert(payload);
       if (error) throw error;
@@ -1953,13 +1975,15 @@ const LOGO_EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp'
 function setHeaderLogo(url) {
   const img = document.getElementById('headerLogo');
   if (!img) return;
-  if (url) { img.src = url; img.style.display = 'inline-block'; }
+  const safe = safeUrl(url);
+  if (safe) { img.src = safe; img.style.display = 'inline-block'; }
   else { img.removeAttribute('src'); img.style.display = 'none'; }
 }
 function setLogoPreview(url) {
   const img = document.getElementById('sLogoPreview');
-  document.getElementById('sLogoUrl').value = url || '';
-  if (url) { img.src = url; img.style.display = 'inline-block'; }
+  const safe = safeUrl(url);
+  document.getElementById('sLogoUrl').value = safe;
+  if (safe) { img.src = safe; img.style.display = 'inline-block'; }
   else { img.removeAttribute('src'); img.style.display = 'none'; }
 }
 function setLogoStatus(msg, isError) {
@@ -2035,7 +2059,7 @@ function loadSettingsForm() {
 }
 async function saveSettings() {
   const payload = {
-    logo_url: state.settings.logoUrl || '',
+    logo_url: document.getElementById('sLogoUrl').value || state.settings.logoUrl || '',
     social_facebook: document.getElementById('sFacebook').value.trim(),
     social_tiktok: document.getElementById('sTiktok').value.trim(),
     social_instagram: document.getElementById('sInstagram').value.trim(),
@@ -2105,7 +2129,6 @@ async function saveDeliverySettings() {
     btn.disabled = false;
   }
 }
-// Pull the persisted delivery setting so the cart/checkout never use a stale client value
 async function refreshDeliverySettings() {
   if (!isConfigured) return;
   try {

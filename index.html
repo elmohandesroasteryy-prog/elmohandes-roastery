@@ -195,8 +195,10 @@
     .offer-card h3 { color: #96281b; padding-inline-end: 56px; }
     .offer-card .price-old { text-decoration: line-through; text-decoration-thickness: 2px; opacity: 0.8; color: #7a5a56; }
     .offer-card .price-new { color: var(--danger); font-size: 1.22rem; }
-    .offer-card { overflow: hidden; min-width: 0; }
-    .offer-img { margin: -18px -18px 14px; aspect-ratio: 16 / 10; background: var(--color-2); overflow: hidden; }
+    .offer-card { overflow: hidden; min-width: 0; display: flex; flex-direction: column; }
+    .offer-add-btn { width: 100%; margin-top: auto; padding: 10px; }
+    .offer-card .offer-prices { margin-bottom: 14px; }
+    .offer-img { flex-shrink: 0; margin: -18px -18px 14px; aspect-ratio: 16 / 10; background: var(--color-2); overflow: hidden; }
     .offer-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .offer-card h3.offer-info { font-size: 1.05rem; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
     .offer-card .offer-img + h3.offer-info { padding-inline-end: 0; }
@@ -1236,7 +1238,8 @@ function renderOffers() {
     const oldHtml = pct > 0 ? `<span class="price-old">${o.oldPrice} ${cur()}</span>` : '';
     return `<div class="offer-card">${pct > 0 ? `<div class="offer-badge"><bdi dir="ltr">-${pct}%</bdi></div>` : ''}
       ${imgHtml}<h3 class="offer-info">${text}</h3>
-      <div class="offer-prices">${oldHtml}<span class="price-new">${o.newPrice} ${cur()}</span></div></div>`;
+      <div class="offer-prices">${oldHtml}<span class="price-new">${o.newPrice} ${cur()}</span></div>
+      <button type="button" class="btn-primary offer-add-btn" ${o.newPrice > 0 ? '' : 'disabled'} onclick="addOfferToCart('${o.id}')">${lang === 'ar' ? 'أضف العرض إلى السلة' : 'Add Offer to Cart'}</button></div>`;
   }).join('') || `<p>${lang === 'ar' ? 'لا توجد عروض حالياً.' : 'No active offers.'}</p>`;
 }
 
@@ -1393,12 +1396,32 @@ function addToCartFromCard(btn, id) {
   showToast(isAr ? 'تم إضافة الصنف إلى عربة التسوق بنجاح' : 'Item added to cart successfully');
 }
 
+function roundMoney(n) { return Math.round(n * 100) / 100; }
+
+function addOfferToCart(offerId) {
+  const offer = state.offers.find(o => String(o.id) === String(offerId));
+  if (!offer || !(offer.newPrice > 0)) return;
+  const id = 'offer-' + offer.id;
+  const oneLine = v => String(v || '').replace(/\s+/g, ' ').trim();
+  const data = {
+    nameAr: oneLine(offer.titleAr || offer.titleEn),
+    nameEn: oneLine(offer.titleEn || offer.titleAr),
+    oldPrice: offer.oldPrice, basePrice: offer.newPrice, price: offer.newPrice
+  };
+  const existing = cart.find(c => c.id === id);
+  if (existing) { Object.assign(existing, data); existing.qty++; }
+  else cart.push({ id, isOffer: true, w: 'offer', wLabel: 'عرض', qty: 1, ...data });
+  updateCartUI();
+  showToast(lang === 'ar' ? 'تم إضافة العرض إلى عربة التسوق' : 'Offer added to cart');
+}
+
 function getCartItemUnitPrice(item) {
+  if (item.isOffer) return item.price; // سعر العرض نهائي ولا يخضع للخصم العام
   return applyDiscount((typeof item.basePrice === 'number') ? item.basePrice : item.price);
 }
 
 function getCartSubtotal() {
-  return cart.reduce((a, c) => a + getCartItemUnitPrice(c) * c.qty, 0);
+  return roundMoney(cart.reduce((a, c) => a + getCartItemUnitPrice(c) * c.qty, 0));
 }
 function renderDeliveryLabel(fee) {
   const isAr = lang === 'ar';
@@ -1414,17 +1437,20 @@ function updateCartUI() {
   document.getElementById('cartSubtotal').textContent = subtotal + ' ' + cur();
   document.getElementById('cartDelivery').innerHTML = renderDeliveryLabel(fee);
   document.getElementById('cartDeliveryRow').style.display = hasItems ? 'flex' : 'none';
-  document.getElementById('cartTotal').textContent = (subtotal + fee) + ' ' + cur();
+  document.getElementById('cartTotal').textContent = roundMoney(subtotal + fee) + ' ' + cur();
   document.getElementById('cartItems').innerHTML = cart.map((c, i) => {
     const unit = getCartItemUnitPrice(c);
     const base = (typeof c.basePrice === 'number') ? c.basePrice : unit;
     const discounted = getDiscountPct() > 0 && unit !== base;
-    const unitHtml = discounted
-      ? `<span class="price-old">${base} ${cur()}</span>${unit} ${cur()}`
+    const struck = c.isOffer ? (c.oldPrice > unit ? c.oldPrice : null) : (discounted ? base : null);
+    const name = escapeHtml(isAr ? c.nameAr : c.nameEn);
+    const label = c.isOffer ? (isAr ? 'عرض' : 'Offer') : c.wLabel;
+    const unitHtml = struck !== null
+      ? `<span class="price-old">${struck} ${cur()}</span>${unit} ${cur()}`
       : `${unit} ${cur()}`;
     return `
     <div class="cart-item">
-      <div><strong>${isAr ? c.nameAr : c.nameEn}</strong> — ${c.wLabel}<br><small>${unitHtml} × ${c.qty} = ${unit * c.qty} ${cur()}</small></div>
+      <div style="min-width:0; overflow-wrap:anywhere;"><strong>${name}</strong> — ${label}<br><small>${unitHtml} × ${c.qty} = ${roundMoney(unit * c.qty)} ${cur()}</small></div>
       <div style="display:flex; gap:6px; align-items:center;">
         <button class="btn-outline" onclick="cart[${i}].qty=Math.max(1,cart[${i}].qty-1);updateCartUI();">-</button>
         <button class="btn-outline" onclick="cart[${i}].qty++;updateCartUI();">+</button>
@@ -1457,9 +1483,9 @@ async function submitOrder() {
   const orderNum = 'MH-' + Math.floor(100000 + Math.random() * 900000);
   const pricedItems = cart.map(i => ({ ...i, price: getCartItemUnitPrice(i) }));
   await refreshDeliverySettings();
-  const subtotal = pricedItems.reduce((a, b) => a + b.price * b.qty, 0);
+  const subtotal = roundMoney(pricedItems.reduce((a, b) => a + b.price * b.qty, 0));
   const deliveryFee = getDeliveryFee();
-  const total = subtotal + deliveryFee;
+  const total = roundMoney(subtotal + deliveryFee);
 
   if (isConfigured) {
     const { error } = await sb.from('orders').insert({
@@ -1468,7 +1494,7 @@ async function submitOrder() {
     if (error) { showToast('حدث خطأ أثناء تسجيل الطلب: ' + error.message); return; }
   }
 
-  const itemsText = pricedItems.map(i => `• ${i.nameAr} (${i.wLabel}) × ${i.qty} = ${i.price * i.qty} ج.م`).join('\n');
+  const itemsText = pricedItems.map(i => `• ${i.nameAr} (${i.wLabel}) × ${i.qty} = ${roundMoney(i.price * i.qty)} ج.م`).join('\n');
   const waMsg = encodeURIComponent(`طلب جديد رقم #${orderNum}\nالاسم: ${name}\nالهاتف: ${phone1}\nالمدينة: ${city}\nالعنوان: ${address}\n\nالأصناف:\n${itemsText}\n\nالمجموع الفرعي: ${subtotal} ج.م\nرسوم التوصيل: ${deliveryFee > 0 ? deliveryFee + " ج.م" : "توصيل مجاني"}\nالإجمالي: ${total} ج.م`);
   document.getElementById('notifyWaBtn').href = `https://wa.me/${state.settings.phone.replace(/[^0-9]/g, '')}?text=${waMsg}`;
 
@@ -1746,7 +1772,7 @@ function renderAdminOrders() {
       <div>العميل: ${o.customer_name} | هاتف: ${o.phone1} ${o.phone2 ? '/ ' + o.phone2 : ''}</div>
       <div>العنوان: ${o.city} — ${o.address}</div>
       <div style="margin:6px 0; font-size:0.88rem; background:var(--color-1); padding:8px; border-radius:8px;">
-        ${(o.items || []).map(i => `• ${i.nameAr} (${i.wLabel}) × ${i.qty} = ${i.price * i.qty} ج.م`).join('<br>')}
+        ${(o.items || []).map(i => `• ${escapeHtml(i.nameAr)} (${escapeHtml(i.wLabel)}) × ${i.qty} = ${roundMoney(i.price * i.qty)} ج.م`).join('<br>')}
       </div>
       ${o.subtotal != null ? `<div style="font-size:0.9rem;">المجموع الفرعي: ${o.subtotal} ج.م | التوصيل: ${Number(o.delivery_fee) > 0 ? o.delivery_fee + ' ج.م' : 'مجاني'}</div>` : ''}
       <strong>الإجمالي: ${o.final_total ?? o.total} ج.م</strong>
@@ -1879,7 +1905,7 @@ async function addOffer() {
   const file = document.getElementById('oImgFile').files[0];
 
   if (!info) { showToast('برجاء إدخال معلومات العرض'); return; }
-  if (!oldRaw || !newRaw || !(oldPrice > 0) || !(newPrice >= 0) || !(newPrice < oldPrice)) {
+  if (!oldRaw || !newRaw || !(oldPrice > 0) || !(newPrice > 0) || !(newPrice < oldPrice)) {
     showToast('السعر بعد الخصم لازم يكون أقل من السعر قبل الخصم'); return;
   }
   if (!file && imgUrl && !/^https?:\/\//i.test(imgUrl)) { showToast('رابط الصورة لازم يبدأ بـ http أو https'); return; }

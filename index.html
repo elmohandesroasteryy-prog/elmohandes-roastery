@@ -714,7 +714,10 @@
       <div class="stats-row">
         <div class="stat-box"><div>عدد الطلبات</div><div class="num" id="statCount">0</div></div>
         <div class="stat-box"><div>إجمالي المبيعات</div><div class="num" id="statTotal">0 ج.م</div></div>
+        <div class="stat-box"><div>زيارات اليوم</div><div class="num" id="statVisits">—</div></div>
+        <div class="stat-box"><div>معدل التحويل اليومي</div><div class="num" id="statConv">—</div></div>
       </div>
+      <small id="trafficNote" style="display:block; margin:-6px 0 10px; opacity:0.8;"></small>
       <div id="adminOrdersList"></div>
     </div>
 
@@ -869,6 +872,100 @@ const SUPABASE_ANON_KEY = 'sb_publishable_DqU9LJk9QyrYUCY-ulD9uw_YhZTbAAo';
 const IMAGE_BUCKET = 'product-images';
 const DEFAULT_DELIVERY_FEE = 25;
 
+// ===== التحليلات: Google Analytics (GA4) + عدّاد زيارات يومي في Supabase =====
+// ضع معرّف القياس هنا مثل 'G-ABC123XYZ'. إذا بقي فارغاً لا يُحمَّل GA4 إطلاقاً.
+const GA_MEASUREMENT_ID = '';
+const GA_ENABLED = /^G-[A-Z0-9]+$/i.test(GA_MEASUREMENT_ID);
+window.dataLayer = window.dataLayer || [];
+function gtag() { window.dataLayer.push(arguments); }
+if (GA_ENABLED) {
+  const gaScript = document.createElement('script');
+  gaScript.async = true;
+  gaScript.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(GA_MEASUREMENT_ID);
+  document.head.appendChild(gaScript);
+  gtag('js', new Date());
+  gtag('config', GA_MEASUREMENT_ID);
+}
+// لا نرسل أي بيانات شخصية (اسم أو هاتف أو عنوان) في الأحداث
+function track(eventName, params) {
+  if (!GA_ENABLED) return;
+  try { gtag('event', eventName, params || {}); } catch (e) {}
+}
+
+let searchTrackTimer = null;
+function scheduleSearchTrack() {
+  clearTimeout(searchTrackTimer);
+  searchTrackTimer = setTimeout(() => {
+    if (searchQuery) track('search', { search_term: searchQuery.slice(0, 60) });
+  }, 800);
+}
+
+const VISIT_SID_KEY = 'mohandes_sid';
+const VISIT_LOGGED_KEY = 'mohandes_visit_logged';
+const VISIT_VIEWS = ['home', 'store', 'favorites', 'contact', 'reviews'];
+let adminEditing = false;       // true أثناء فتح لوحة المحرر، لاستبعاد زيارات الأدمن
+let visitsTableMissing = false; // يتوقف التسجيل إذا لم يكن الجدول منشأ
+
+function getVisitSessionId() {
+  let id = sessionStorage.getItem(VISIT_SID_KEY);
+  if (!id) {
+    id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : (Date.now().toString(36) + Math.random().toString(36).slice(2));
+    sessionStorage.setItem(VISIT_SID_KEY, id);
+  }
+  return id;
+}
+
+// زيارة واحدة لكل جلسة: أول فتح للموقع أو أول تبويب يُفتح في الجلسة
+async function recordVisit(viewName) {
+  if (!isConfigured || adminEditing || visitsTableMissing) return;
+  const view = VISIT_VIEWS.includes(viewName) ? viewName : 'home';
+  let flagged = false;
+  try {
+    if (sessionStorage.getItem(VISIT_LOGGED_KEY)) return;
+    sessionStorage.setItem(VISIT_LOGGED_KEY, '1');
+    flagged = true;
+    const { error } = await sb.from('page_views').insert({ session_id: getVisitSessionId(), view_name: view });
+    if (error) {
+      sessionStorage.removeItem(VISIT_LOGGED_KEY); // نعيد المحاولة في التبويب التالي
+      if (error.code === 'PGRST205' || error.code === '42P01') visitsTableMissing = true;
+    }
+  } catch (e) {
+    if (flagged) { try { sessionStorage.removeItem(VISIT_LOGGED_KEY); } catch (_) {} }
+  }
+}
+
+// بطاقات لوحة المحرر: زيارات اليوم + معدل التحويل = طلبات اليوم ÷ زيارات اليوم
+async function loadTrafficStats() {
+  const visitsEl = document.getElementById('statVisits');
+  const convEl = document.getElementById('statConv');
+  const noteEl = document.getElementById('trafficNote');
+  if (!visitsEl || !convEl || !noteEl) return;
+  const now = new Date();
+  const ordersToday = state.orders.filter(o => orderInPeriod(o, 'day', now)).length;
+  if (!isConfigured) { visitsEl.textContent = '—'; convEl.textContent = '—'; noteEl.textContent = ''; return; }
+  try {
+    const start = new Date(); start.setHours(0, 0, 0, 0);
+    const { count, error } = await sb.from('page_views')
+      .select('id', { count: 'exact', head: true })
+      .gte('created_at', start.toISOString());
+    if (error) {
+      visitsEl.textContent = '—'; convEl.textContent = '—';
+      const missing = error.code === 'PGRST205' || error.code === '42P01';
+      noteEl.textContent = missing
+        ? 'جدول page_views غير منشأ بعد. شغّل ملف SQL الخاص بالزيارات لتفعيل هذه البطاقات.'
+        : 'تعذّر تحميل الزيارات: ' + (error.message || '');
+      return;
+    }
+    const visits = count || 0;
+    visitsEl.textContent = visits;
+    convEl.textContent = visits > 0 ? (ordersToday / visits * 100).toFixed(1) + '%' : '—';
+    noteEl.textContent = `طلبات اليوم: ${ordersToday}. الزيارة = جلسة واحدة لكل زائر في اليوم.`;
+  } catch (e) {
+    visitsEl.textContent = '—'; convEl.textContent = '—';
+    noteEl.textContent = 'تعذّر تحميل الزيارات.';
+  }
+}
+
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const isConfigured = SUPABASE_URL.includes('.supabase.co') && !SUPABASE_ANON_KEY.includes('PASTE_YOUR_FULL_PUBLISHABLE_KEY_HERE');
 
@@ -924,6 +1021,7 @@ window.toggleProductSearch = function () {
 
 window.handleProductSearch = function (val) {
   searchQuery = (val || '').trim().toLowerCase();
+  scheduleSearchTrack();
   if (searchQuery && typeof window.showView === 'function') {
     window.showView('store');
   }
@@ -1087,6 +1185,8 @@ function showView(v) {
   if (v === 'store') { renderSidebar(); renderStoreProducts(); }
   if (v === 'favorites') renderFavorites();
   if (v === 'reviews') renderReviewGate();
+  track('tab_change', { view_name: v });
+  recordVisit(v);
 }
 
 function toggleLang() {
@@ -1434,6 +1534,7 @@ function addToCartFromCard(btn, id) {
   } else {
     cart.push({ id, nameAr: prod.nameAr, nameEn: prod.nameEn || prod.nameAr, w, wLabel, basePrice, price, qty: 1 });
   }
+  track('add_to_cart', { currency: 'EGP', value: price, items: [{ item_id: String(id), item_name: prod.nameEn || prod.nameAr, item_variant: wLabel, price, quantity: 1 }] });
   updateCartUI();
   showToast(isAr ? 'تم إضافة الصنف إلى عربة التسوق بنجاح' : 'Item added to cart successfully');
 }
@@ -1453,6 +1554,7 @@ function addOfferToCart(offerId) {
   const existing = cart.find(c => c.id === id);
   if (existing) { Object.assign(existing, data); existing.qty++; }
   else cart.push({ id, isOffer: true, w: 'offer', wLabel: 'عرض', qty: 1, ...data });
+  track('add_to_cart', { currency: 'EGP', value: offer.newPrice, items: [{ item_id: id, item_name: data.nameEn, item_variant: 'offer', price: offer.newPrice, quantity: 1 }] });
   updateCartUI();
   showToast(lang === 'ar' ? 'تم إضافة العرض إلى عربة التسوق' : 'Offer added to cart');
 }
@@ -1552,6 +1654,7 @@ async function submitOrder() {
   document.getElementById('okBreakdown').innerHTML = `${isAr ? 'المجموع الفرعي' : 'Subtotal'}: ${subtotal} ${cur()}<br>${isAr ? 'رسوم التوصيل' : 'Delivery Fee'}: ${deliveryFee > 0 ? deliveryFee + ' ' + cur() : (isAr ? 'توصيل مجاني' : 'Free Delivery')}<br><strong>${isAr ? 'الإجمالي' : 'Total'}: ${total} ${cur()}</strong>`;
   document.getElementById('checkoutForm').style.display = 'none';
   document.getElementById('orderSuccessBox').style.display = 'block';
+  track('purchase', { transaction_id: orderNum, value: total, currency: 'EGP', shipping: deliveryFee, items: pricedItems.map(i => ({ item_id: String(i.id), item_name: i.nameEn || i.nameAr, item_variant: i.wLabel, price: i.price, quantity: i.qty })) });
   writeLS(ORDERS_KEY, [...readLS(ORDERS_KEY), orderNum]);
   renderReviewGate();
   cart = []; updateCartUI();
@@ -1792,6 +1895,7 @@ async function refreshOrders(manual) {
     }
     if (!ordersChannel) setOrdersStatus('idle');
     renderAdminOrders();
+    loadTrafficStats();
     if (manual) showToast('تم تحديث الطلبات');
     return true;
   } catch (e) {
@@ -1921,6 +2025,7 @@ async function logoutAdmin() {
   showToast('تم تسجيل الخروج');
 }
 async function openEditor() {
+  adminEditing = true;
   document.getElementById('editorOverlay').classList.add('open');
   renderPendingOrders();
   renderAdminOrders();
@@ -1930,7 +2035,10 @@ async function openEditor() {
   syncPendingOrders(false);
 }
 
-function closeModal(id) { if (id === 'editorOverlay') stopOrdersRealtime(); document.getElementById(id).classList.remove('open'); }
+function closeModal(id) {
+  if (id === 'editorOverlay') { stopOrdersRealtime(); adminEditing = false; }
+  document.getElementById(id).classList.remove('open');
+}
 function switchEditorTab(tab, btn) {
   ['orders', 'products', 'offers', 'banners', 'delivery', 'settings'].forEach(t => document.getElementById('ed-' + t).style.display = t === tab ? 'block' : 'none');
   btn.parentElement.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
@@ -2483,6 +2591,7 @@ function showToast(msg) {
 }
 
 loadPublicData().then(() => syncPendingOrders(false));
+recordVisit('home');
 </script>
 </body>
 </html>

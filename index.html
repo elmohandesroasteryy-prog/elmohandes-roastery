@@ -333,6 +333,8 @@
     .stat-box .num { font-size: 1.35rem; font-weight: 800; color: var(--color-4); }
     .orders-sync-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: space-between; background: #fff; border: 1px solid var(--color-2); border-radius: 10px; padding: 8px 10px; margin-bottom: 10px; }
     .live-status { font-weight: 700; font-size: 0.9rem; }
+    .orders-tools { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .orders-tools button:disabled { opacity: 0.6; cursor: wait; }
     .orders-notice { border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; font-size: 0.9rem; font-weight: 600; }
     .orders-notice.error { background: #fdecea; border: 1px solid var(--danger); color: var(--danger); }
     .orders-notice.hint { background: #fff8e1; border: 1px solid #e0a800; color: #8a6100; }
@@ -710,6 +712,10 @@
         <button class="tab-btn" onclick="setOrderFilter('month', this)">شهري</button>
         <button class="tab-btn" onclick="setOrderFilter('year', this)">سنوي</button>
         <button class="tab-btn" onclick="setOrderFilter('all', this)">الكل</button>
+      </div>
+      <div class="orders-tools">
+        <button class="btn-primary" id="exportOrdersBtn" onclick="exportOrdersReport()">📥 تحميل تقرير الطلبات (CSV / Excel)</button>
+        <button class="btn-danger" id="resetOrdersBtn" onclick="resetOrders()">🗑️ تصفير الطلبات (بدء من جديد)</button>
       </div>
       <div class="stats-row">
         <div class="stat-box"><div>عدد الطلبات</div><div class="num" id="statCount">0</div></div>
@@ -1947,6 +1953,137 @@ async function refreshOrders(manual) {
     showOrdersNotice('تعذّر الاتصال بالخادم:\nerror.message: ' + ((ex && ex.message) || String(ex)) + '\nالاستعلام: refreshOrders()', 'error');
     setOrdersStatus('error', 'لا يوجد اتصال');
     return false;
+  }
+}
+
+// ===== تقرير الطلبات (CSV) =====
+// القيم النصية التي تبدأ بـ = + - @ تُعامَل كنص في Excel لمنع حقن الصيغ
+function csvCell(v, guardFormula) {
+  let s = (v === null || v === undefined) ? '' : String(v);
+  if (guardFormula && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return '"' + s.replace(/"/g, '""') + '"';
+}
+
+// تاريخ بأرقام لاتينية وصيغة ثابتة قابلة للفرز في Excel
+function csvDateTime(d) {
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+function buildOrdersCsv(list) {
+  const header = ['رقم الطلب', 'التاريخ والوقت', 'اسم العميل', 'الهاتف 1', 'الهاتف 2', 'المدينة', 'العنوان', 'الأصناف والكميات', 'المجموع الفرعي', 'رسوم التوصيل', 'الإجمالي النهائي'];
+  const lines = [header.map(h => csvCell(h, false)).join(',')];
+  let grand = 0;
+  list.forEach(o => {
+    const d = parseOrderDate(o);
+    const items = parseItems(o.items).map(i =>
+      `${i.nameAr || ''} (${i.wLabel || ''}) × ${Number(i.qty) || 0} = ${roundMoney((Number(i.price) || 0) * (Number(i.qty) || 0))} ج.م`
+    ).join(' | ');
+    const total = orderTotal(o);
+    grand += total;
+    const cells = [
+      [o.order_num, true],
+      [d ? csvDateTime(d) : '', false],
+      [o.customer_name, true],
+      [o.phone1, false],
+      [o.phone2, false],
+      [o.city, true],
+      [o.address, true],
+      [items, true],
+      [o.subtotal ?? '', false],
+      [o.delivery_fee ?? '', false],
+      [total, false]
+    ];
+    lines.push(cells.map(([v, g]) => csvCell(v, g)).join(','));
+  });
+  const summary = ['الإجمالي', `عدد الطلبات: ${list.length}`, '', '', '', '', '', '', '', 'إجمالي المبيعات', roundMoney(grand)];
+  lines.push(summary.map(v => csvCell(v, true)).join(','));
+  return lines.join('\r\n');
+}
+
+function exportOrdersReport() {
+  const now = new Date();
+  const list = state.orders.filter(o => orderInPeriod(o, orderFilter, now));
+  if (!list.length) { showToast('لا توجد طلبات في هذه الفترة لتصديرها'); return; }
+  // BOM يجعل Excel يقرأ UTF-8 والعربية بشكل صحيح
+  const csv = '\uFEFF' + buildOrdersCsv(list);
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `orders-${orderFilter}-${now.toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast('تم تحميل التقرير');
+}
+
+// ===== تصفير الطلبات =====
+let resettingOrders = false;
+function setOrdersToolsBusy(busy) {
+  ['exportOrdersBtn', 'resetOrdersBtn'].forEach(id => {
+    const b = document.getElementById(id);
+    if (b) b.disabled = busy;
+  });
+}
+
+async function resetOrders() {
+  if (resettingOrders) return;
+  if (!isConfigured) { showToast('Supabase غير متصل'); return; }
+  const count = state.orders.length;
+  const pendingCount = readPending().length;
+
+  // 1) تأكيد أول مع اقتراح تحميل التقرير
+  const first = confirm(
+    `تحذير: سيتم حذف ${count} طلب من قاعدة البيانات نهائياً` +
+    (pendingCount ? ` و${pendingCount} طلب غير مرسل محفوظ على هذا الجهاز` : '') +
+    `.\n\nإذا لم تحمّل التقرير بعد، اضغط "إلغاء" ثم اضغط "تحميل تقرير الطلبات" أولاً.\n\nهل تريد المتابعة؟`
+  );
+  if (!first) return;
+
+  // 2) تأكيد ثانٍ بكتابة كلمة محددة
+  const typed = prompt('للتأكيد النهائي اكتب كلمة: تصفير');
+  if (typed === null || typed.trim() !== 'تصفير') { showToast('تم إلغاء التصفير'); return; }
+
+  resettingOrders = true;
+  setOrdersToolsBusy(true);
+  try {
+    const { data: sessData } = await sb.auth.getSession();
+    if (!(sessData && sessData.session)) {
+      showOrdersNotice('الجلسة منتهية — سجل خروج وادخل تاني', 'error');
+      showToast('الجلسة منتهية — سجل خروج وادخل تاني');
+      return;
+    }
+
+    const { data, error } = await sb.from(ORDERS_TABLE).delete().not('order_num', 'is', null).select('order_num');
+    if (error) {
+      showOrdersNotice('فشل تصفير الطلبات:\n\n' + describeSupabaseError(error, "orders.delete().not('order_num','is',null)"), 'error');
+      showToast('فشل التصفير — التفاصيل في الشريط الأحمر');
+      return;
+    }
+
+    // الحذف على السيرفر نجح: ننظف النسخ المحلية الخاصة بالمحرر
+    const deleted = Array.isArray(data) ? data.length : 0;
+    try { localStorage.removeItem(PENDING_KEY); } catch (e) {}
+    state.orders = [];
+    renderPendingOrders();
+    renderAdminOrders();
+
+    // نتحقق من الحالة الفعلية من السيرفر
+    await refreshOrders(false);
+    if (deleted < count) {
+      showOrdersNotice(`حُذف ${deleted} من أصل ${count} طلب فقط. قد تكون بعض الصفوف محمية بسياسة DELETE، راجع SQL الخاص بها.`, 'error');
+      showToast('التصفير لم يكتمل');
+    } else {
+      showToast('تم تصفير الطلبات');
+    }
+  } catch (ex) {
+    showOrdersNotice('تعذّر الاتصال بالخادم أثناء التصفير:\nerror.message: ' + ((ex && ex.message) || String(ex)), 'error');
+    showToast('فشل التصفير بسبب الاتصال');
+  } finally {
+    resettingOrders = false;
+    setOrdersToolsBusy(false);
   }
 }
 

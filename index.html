@@ -1881,7 +1881,7 @@ function describeSupabaseError(err, queryName) {
     'error.details: ' + (e.details ? e.details : '—')
   ];
   if (e.hint) lines.push('error.hint: ' + e.hint);
-  if (String(e.code) === '42501') lines.push('السبب: سياسات RLS تمنع هذا الاستعلام (42501). راجع سياسة SELECT للمستخدم authenticated على جدول orders.');
+  if (String(e.code) === '42501') lines.push('السبب: الرمز 42501 يعني رفض الصلاحية: إما صلاحية الجدول (GRANT) مفقودة، وإما سياسة RLS تمنع الوصول. انظر error.hint أعلاه أولاً.');
   return lines.join('\n');
 }
 

@@ -1841,6 +1841,7 @@ function showOrdersNotice(msg, kind) {
   if (!msg) { box.style.display = 'none'; box.textContent = ''; return; }
   box.className = 'orders-notice ' + (kind === 'hint' ? 'hint' : 'error');
   box.textContent = msg;
+  box.style.whiteSpace = 'pre-line';
   box.style.display = 'block';
 }
 
@@ -1870,26 +1871,70 @@ function orderKey(o) { return o.id ?? o.order_num; }
 function orderTime(o) { const d = parseOrderDate(o); return d ? d.getTime() : 0; }
 function sortOrders() { state.orders.sort((a, b) => orderTime(b) - orderTime(a)); }
 
+// يعرض الخطأ الحقيقي كما يرجعه Supabase، ولا يذكر RLS إلا عند الرمز 42501 فعلاً
+function describeSupabaseError(err, queryName) {
+  const e = err || {};
+  const lines = [
+    'الاستعلام: ' + queryName,
+    'error.code: ' + (e.code ? e.code : '—'),
+    'error.message: ' + (e.message ? e.message : '—'),
+    'error.details: ' + (e.details ? e.details : '—')
+  ];
+  if (e.hint) lines.push('error.hint: ' + e.hint);
+  if (String(e.code) === '42501') lines.push('السبب: سياسات RLS تمنع هذا الاستعلام (42501). راجع سياسة SELECT للمستخدم authenticated على جدول orders.');
+  return lines.join('\n');
+}
+
+// الاستعلام الأساسي ثم بدائل بسيطة حتى لا يتعطل العرض بسبب الترتيب
+async function fetchOrdersRows() {
+  const attempts = [
+    { name: "orders.select('*').order('created_at', desc)", run: () => sb.from(ORDERS_TABLE).select('*').order('created_at', { ascending: false }) },
+    { name: "orders.select('*').order('id', desc) [بديل]", run: () => sb.from(ORDERS_TABLE).select('*').order('id', { ascending: false }) },
+    { name: "orders.select('*') [بديل بدون ترتيب]", run: () => sb.from(ORDERS_TABLE).select('*') }
+  ];
+  const errors = [];
+  for (const a of attempts) {
+    try {
+      const { data, error } = await a.run();
+      if (!error) return { ok: true, rows: Array.isArray(data) ? data : [], errors };
+      errors.push(describeSupabaseError(error, a.name));
+      if (String(error.code) === '42501') break; // الاستعلامات البديلة ستفشل بالسبب نفسه
+    } catch (ex) {
+      errors.push(describeSupabaseError({ message: (ex && ex.message) || String(ex) }, a.name));
+    }
+  }
+  return { ok: false, rows: [], errors };
+}
+
 async function refreshOrders(manual) {
   if (!isConfigured) { showOrdersNotice(''); renderAdminOrders(); return true; }
   setOrdersStatus('loading');
   try {
-    const { data, error } = await sb.from(ORDERS_TABLE).select('*').order('created_at', { ascending: false });
-    if (error) {
-      showOrdersNotice('تعذّر تحميل الطلبات: ' + friendlyOrderError(error) + ' — طبّق سياسات RLS الموضحة في SQL.', 'error');
-      setOrdersStatus('error', 'فشل تحميل الطلبات');
-      if (manual) showToast('فشل تحميل الطلبات');
+    // التحقق من الجلسة قبل أي استعلام
+    const { data: sessData, error: sessErr } = await sb.auth.getSession();
+    if (sessErr || !(sessData && sessData.session)) {
+      const detail = sessErr ? '\n' + describeSupabaseError(sessErr, 'auth.getSession()') : '';
+      showOrdersNotice('الجلسة منتهية — سجل خروج وادخل تاني' + detail, 'error');
+      setOrdersStatus('error', 'الجلسة منتهية');
+      if (manual) showToast('الجلسة منتهية — سجل خروج وادخل تاني');
       return false;
     }
-    const rows = Array.isArray(data) ? data : [];
-    const { data: sess } = await sb.auth.getSession();
-    const signedIn = !!(sess && sess.session);
-    state.orders = rows;
+
+    const result = await fetchOrdersRows();
+    if (!result.ok) {
+      showOrdersNotice('تعذّر تحميل الطلبات:\n\n' + result.errors.join('\n\n'), 'error');
+      setOrdersStatus('error', 'فشل تحميل الطلبات');
+      if (manual) showToast('فشل تحميل الطلبات — التفاصيل في الشريط الأحمر');
+      return false;
+    }
+
+    state.orders = result.rows;
     sortOrders();
-    if (!signedIn) {
-      showOrdersNotice('تحذير: الطلبات تُقرأ دون تسجيل دخول مشرف، راجع سياسات RLS فوراً لأن بيانات الزبائن قد تكون مكشوفة.', 'error');
-    } else if (!rows.length) {
-      showOrdersNotice('لا توجد طلبات مسجّلة. إذا كنت تتوقع طلبات ولا تظهر، فالأرجح أن سياسة SELECT للمستخدم المسجّل (authenticated) غير موجودة، راجع SQL.', 'hint');
+    if (result.errors.length) {
+      // نجح البديل: نعرض الخطأ الأصلي كتنبيه غير قاتل
+      showOrdersNotice('تم تحميل الطلبات عبر استعلام بديل. الخطأ الأصلي:\n\n' + result.errors.join('\n\n'), 'hint');
+    } else if (!result.rows.length) {
+      showOrdersNotice('لا توجد طلبات مسجّلة حتى الآن.', 'hint');
     } else {
       showOrdersNotice('');
     }
@@ -1898,8 +1943,8 @@ async function refreshOrders(manual) {
     loadTrafficStats();
     if (manual) showToast('تم تحديث الطلبات');
     return true;
-  } catch (e) {
-    showOrdersNotice('تعذّر الاتصال بالخادم: ' + ((e && e.message) || ''), 'error');
+  } catch (ex) {
+    showOrdersNotice('تعذّر الاتصال بالخادم:\nerror.message: ' + ((ex && ex.message) || String(ex)) + '\nالاستعلام: refreshOrders()', 'error');
     setOrdersStatus('error', 'لا يوجد اتصال');
     return false;
   }

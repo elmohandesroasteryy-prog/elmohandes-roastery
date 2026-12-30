@@ -331,6 +331,15 @@
     .stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
     .stat-box { background: #fff; border: 1px solid var(--color-2); border-radius: 10px; padding: 12px; text-align: center; }
     .stat-box .num { font-size: 1.35rem; font-weight: 800; color: var(--color-4); }
+    .orders-sync-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: space-between; background: #fff; border: 1px solid var(--color-2); border-radius: 10px; padding: 8px 10px; margin-bottom: 10px; }
+    .live-status { font-weight: 700; font-size: 0.9rem; }
+    .orders-notice { border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; font-size: 0.9rem; font-weight: 600; }
+    .orders-notice.error { background: #fdecea; border: 1px solid var(--danger); color: var(--danger); }
+    .orders-notice.hint { background: #fff8e1; border: 1px solid #e0a800; color: #8a6100; }
+    #pendingOrdersBox { background: #fff8e1; border: 1px solid #e0a800; border-radius: 10px; padding: 10px; margin-bottom: 12px; }
+    .pending-head { font-weight: 800; color: #8a6100; margin-bottom: 8px; }
+    .pending-card { border-color: #e0a800; }
+    .pending-error { color: var(--danger); font-size: 0.85rem; margin-top: 4px; }
     .toast {
       position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
       background: var(--color-5); color: #fff; padding: 10px 22px; border-radius: 99px;
@@ -637,6 +646,12 @@
       <div id="okBreakdown" style="margin:6px 0; font-size:0.92rem;"></div>
       <a id="notifyWaBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn-primary" style="display:inline-block; margin-top:8px; text-decoration:none;">💬 إرسال تأكيد عبر واتساب</a>
     </div>
+    <div id="orderPendingBox" style="display:none; background:#fff8e1; border:1px solid #e0a800; padding:16px; border-radius:10px; margin-top:12px; text-align:center;">
+      <h3 style="color:#8a6100;" id="pdTitle">⚠️ لم يتم تأكيد طلبك بعد</h3>
+      <p style="margin:8px 0; font-size:0.95rem;" id="pdText"></p>
+      <p style="margin:6px 0;"><span id="pdNumL">رقم مرجعي:</span> <strong id="pdOrderNum"></strong></p>
+      <a id="pendingWaBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn-primary" style="display:inline-block; margin-top:8px; text-decoration:none;">💬 أرسل الطلب عبر واتساب</a>
+    </div>
   </div>
 </div>
 
@@ -680,6 +695,15 @@
     </div>
 
     <div id="ed-orders">
+      <div class="orders-sync-bar">
+        <span id="ordersLiveStatus" class="live-status">⚪ غير متصل بالتحديث المباشر</span>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn-outline" id="refreshOrdersBtn" onclick="refreshOrders(true)">🔄 تحديث الطلبات</button>
+          <button class="btn-outline" onclick="syncPendingOrders(true)">⬆️ إعادة مزامنة غير المرسلة</button>
+        </div>
+      </div>
+      <div id="ordersErrorBox" class="orders-notice error" style="display:none;"></div>
+      <div id="pendingOrdersBox" style="display:none;"></div>
       <div class="tabs">
         <button class="tab-btn active" onclick="setOrderFilter('day', this)">اليوم</button>
         <button class="tab-btn" onclick="setOrderFilter('week', this)">الأسبوع</button>
@@ -1481,6 +1505,7 @@ function updateCartUI() {
 function openCart() {
   refreshDeliverySettings().then(updateCartUI);
   document.getElementById('orderSuccessBox').style.display = 'none';
+  document.getElementById('orderPendingBox').style.display = 'none';
   document.getElementById('checkoutForm').style.display = 'block';
   document.getElementById('cartOverlay').classList.add('open');
 }
@@ -1505,16 +1530,23 @@ async function submitOrder() {
   const deliveryFee = getDeliveryFee();
   const total = roundMoney(subtotal + deliveryFee);
 
-  if (isConfigured) {
-    const { error } = await sb.from('orders').insert({
-      order_num: orderNum, customer_name: name, phone1, phone2, city, address, items: pricedItems, subtotal, delivery_fee: deliveryFee, final_total: total, total
-    });
-    if (error) { showToast('حدث خطأ أثناء تسجيل الطلب: ' + error.message); return; }
-  }
+  const row = { order_num: orderNum, customer_name: name, phone1, phone2, city, address, items: pricedItems, subtotal, delivery_fee: deliveryFee, final_total: total, total };
 
   const itemsText = pricedItems.map(i => `• ${i.nameAr} (${i.wLabel}) × ${i.qty} = ${roundMoney(i.price * i.qty)} ج.م`).join('\n');
   const waMsg = encodeURIComponent(`طلب جديد رقم #${orderNum}\nالاسم: ${name}\nالهاتف: ${phone1}\nالمدينة: ${city}\nالعنوان: ${address}\n\nالأصناف:\n${itemsText}\n\nالمجموع الفرعي: ${subtotal} ج.م\nرسوم التوصيل: ${deliveryFee > 0 ? deliveryFee + " ج.م" : "توصيل مجاني"}\nالإجمالي: ${total} ج.م`);
   document.getElementById('notifyWaBtn').href = `https://wa.me/${safePhoneDigits(state.settings.phone)}?text=${waMsg}`;
+
+  if (isConfigured) {
+    const res = await insertOrderRow(row);
+    if (!res.ok) {
+      // الطلب لم يُحفظ على الخادم: لا رسالة نجاح ولا حفظ في سجل الطلبات المؤكدة
+      const backupSaved = queuePendingOrder(row, res.message);
+      showPendingOrderNotice(orderNum, document.getElementById('notifyWaBtn').href, backupSaved);
+      cart = []; updateCartUI();
+      showToast(isAr ? 'لم يتم تأكيد الطلب بعد، أرسله عبر واتساب' : 'Order not confirmed yet, please send via WhatsApp');
+      return;
+    }
+  }
 
   document.getElementById('lastOrderNum').textContent = orderNum;
   document.getElementById('okBreakdown').innerHTML = `${isAr ? 'المجموع الفرعي' : 'Subtotal'}: ${subtotal} ${cur()}<br>${isAr ? 'رسوم التوصيل' : 'Delivery Fee'}: ${deliveryFee > 0 ? deliveryFee + ' ' + cur() : (isAr ? 'توصيل مجاني' : 'Free Delivery')}<br><strong>${isAr ? 'الإجمالي' : 'Total'}: ${total} ${cur()}</strong>`;
@@ -1530,6 +1562,290 @@ const ORDERS_KEY = 'mohandes_submitted_orders';
 const REVIEWED_KEY = 'mohandes_reviewed_orders';
 function readLS(k) { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch (e) { return []; } }
 function writeLS(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+
+// ===== إدارة الطلبات: الإدراج الآمن، النسخة الاحتياطية المحلية، المزامنة، والتحديث الفوري =====
+const PENDING_KEY = 'mohandes_pending_orders';
+const ORDERS_TABLE = 'orders';
+let ordersChannel = null;
+let syncingPending = false;
+
+function writeLSStrict(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+
+function friendlyOrderError(error) {
+  const code = String((error && error.code) || '');
+  const msg = String((error && error.message) || '');
+  if (code === '23505') return 'رقم الطلب مكرر في قاعدة البيانات';
+  if (code === '42501' || /row-level security|permission denied/i.test(msg)) return 'سياسات الأمان (RLS) تمنع الوصول لجدول orders';
+  if (code === '42703' || code === 'PGRST204' || /column .* does not exist|Could not find the .* column/i.test(msg)) return 'عمود غير موجود أو اسمه مختلف في جدول orders: ' + msg;
+  return msg || 'خطأ غير معروف';
+}
+
+async function insertOrderRow(row) {
+  if (!navigator.onLine) return { ok: false, message: 'لا يوجد اتصال بالإنترنت' };
+  try {
+    // لا نستخدم .select() بعد insert حتى لا تطلب Supabase صلاحية SELECT من الزبون
+    const { error } = await sb.from(ORDERS_TABLE).insert(row);
+    if (error) return { ok: false, code: error.code, message: friendlyOrderError(error) };
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, message: (e && e.message) || 'تعذّر الاتصال بالخادم' };
+  }
+}
+
+function readPending() {
+  const list = readLS(PENDING_KEY);
+  return Array.isArray(list) ? list.filter(p => p && p.row && p.row.order_num) : [];
+}
+function queuePendingOrder(row, message) {
+  const list = readPending();
+  const i = list.findIndex(p => p.row.order_num === row.order_num);
+  const entry = {
+    row,
+    savedAt: new Date().toISOString(),
+    lastError: message || '',
+    attempts: i >= 0 ? (Number(list[i].attempts) || 0) + 1 : 1
+  };
+  if (i >= 0) list[i] = entry; else list.push(entry);
+  return writeLSStrict(PENDING_KEY, list);
+}
+function removePending(num) {
+  writeLSStrict(PENDING_KEY, readPending().filter(p => p.row.order_num !== num));
+}
+function updatePendingError(num, message) {
+  const list = readPending();
+  const e = list.find(p => p.row.order_num === num);
+  if (!e) return;
+  e.lastError = message || '';
+  e.attempts = (Number(e.attempts) || 0) + 1;
+  e.lastAttemptAt = new Date().toISOString();
+  writeLSStrict(PENDING_KEY, list);
+}
+
+function showPendingOrderNotice(orderNum, waHref, backupSaved) {
+  const isAr = lang === 'ar';
+  document.getElementById('checkoutForm').style.display = 'none';
+  document.getElementById('orderSuccessBox').style.display = 'none';
+  document.getElementById('pdTitle').textContent = isAr ? '⚠️ لم يتم تأكيد طلبك بعد' : '⚠️ Your order is not confirmed yet';
+  document.getElementById('pdText').textContent = isAr
+    ? 'تعذّر تسجيل الطلب على النظام بسبب مشكلة في الاتصال. ' + (backupSaved ? 'تم حفظ نسخة مؤقتة على هذا الجهاز وسنحاول إرسالها تلقائياً. ' : '') + 'برجاء الضغط على زر واتساب لإرسال الطلب لنا مباشرةً حتى يتم تأكيده.'
+    : 'We could not save your order due to a connection problem. ' + (backupSaved ? 'A temporary copy was kept on this device and we will retry automatically. ' : '') + 'Please tap the WhatsApp button so we can confirm your order.';
+  document.getElementById('pdNumL').textContent = isAr ? 'رقم مرجعي:' : 'Reference:';
+  document.getElementById('pdOrderNum').textContent = orderNum;
+  document.getElementById('pendingWaBtn').href = waHref;
+  document.getElementById('orderPendingBox').style.display = 'block';
+}
+
+async function orderExistsOnServer(row) {
+  try {
+    const { data } = await sb.from(ORDERS_TABLE).select('order_num, customer_name, phone1').eq('order_num', row.order_num).maybeSingle();
+    return !!data && data.customer_name === row.customer_name && data.phone1 === row.phone1;
+  } catch (e) { return false; }
+}
+
+async function syncPendingOrders(manual) {
+  if (!isConfigured || syncingPending) return 0;
+  if (!readPending().length) { renderPendingOrders(); return 0; }
+  if (!navigator.onLine) {
+    renderPendingOrders();
+    if (manual) showToast('لا يوجد اتصال بالإنترنت');
+    return 0;
+  }
+  syncingPending = true;
+  let synced = 0;
+  try {
+    for (const entry of readPending()) {
+      const row = entry.row;
+      const { error } = await sb.from(ORDERS_TABLE).insert(row);
+      let done = !error;
+      let message = error ? friendlyOrderError(error) : '';
+      if (error && error.code === '23505') {
+        // قد يكون الطلب وصل للخادم قبل انقطاع الرد: نتحقق قبل اعتباره مكرراً
+        done = await orderExistsOnServer(row);
+        message = done ? '' : 'رقم الطلب مكرر على الخادم ولا يطابق هذا الطلب، راجعه يدوياً';
+      }
+      if (done) { removePending(row.order_num); synced++; }
+      else { updatePendingError(row.order_num, message); }
+    }
+  } catch (e) {
+    console.error(e);
+  } finally {
+    syncingPending = false;
+  }
+  renderPendingOrders();
+  if (synced) {
+    await refreshOrders(false);
+    showToast(`تمت مزامنة ${synced} طلب`);
+  } else if (manual) {
+    showToast('لم تتم مزامنة أي طلب، راجع سبب التأجيل');
+  }
+  return synced;
+}
+
+function discardPendingOrder(num) {
+  const isAr = lang === 'ar';
+  if (!confirm(isAr
+    ? 'حذف هذا الطلب من الجهاز؟ تأكد أنه وصلك عبر واتساب أو أنه مسجل بالفعل، فالحذف لا يمكن التراجع عنه.'
+    : 'Delete this order from this device? This cannot be undone.')) return;
+  removePending(num);
+  renderPendingOrders();
+  showToast(isAr ? 'تم حذف الطلب من الجهاز' : 'Order removed from this device');
+}
+
+function renderPendingOrders() {
+  const box = document.getElementById('pendingOrdersBox');
+  if (!box) return;
+  const list = readPending();
+  if (!list.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
+  box.style.display = 'block';
+  box.innerHTML = `
+    <div class="pending-head">⚠️ طلبات غير مرسلة للخادم (${list.length}) — محفوظة على هذا الجهاز فقط</div>
+    ${list.map(p => {
+      const r = p.row;
+      const saved = parseOrderDate({ created_at: p.savedAt });
+      return `<div class="order-card pending-card">
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+          <strong>رقم الطلب: ${escapeHtml(r.order_num)}</strong>
+          <small>حُفظ محلياً: ${escapeHtml(saved ? saved.toLocaleString('ar-EG') : '—')}</small>
+        </div>
+        <div>العميل: ${escapeHtml(r.customer_name)} | هاتف: ${escapeHtml(r.phone1)} ${r.phone2 ? '/ ' + escapeHtml(r.phone2) : ''}</div>
+        <div>العنوان: ${escapeHtml(r.city)} — ${escapeHtml(r.address)}</div>
+        <strong>الإجمالي: ${orderTotal(r)} ج.م</strong>
+        <div class="pending-error">سبب التأجيل: ${escapeHtml(p.lastError || 'لم تتم محاولة المزامنة بعد')} (محاولات: ${Number(p.attempts) || 0})</div>
+        <div style="display:flex; gap:6px; margin-top:6px; flex-wrap:wrap;">
+          <button class="btn-primary" onclick="syncPendingOrders(true)">⬆️ إعادة المزامنة</button>
+          <button class="btn-danger" onclick="discardPendingOrder('${escapeHtml(r.order_num)}')">حذف من الجهاز</button>
+        </div>
+      </div>`;
+    }).join('')}`;
+}
+
+function setOrdersStatus(kind, text) {
+  const el = document.getElementById('ordersLiveStatus');
+  if (!el) return;
+  const map = {
+    live: ['🟢 مباشر: التحديث الفوري مفعّل', 'var(--color-4)'],
+    loading: ['🟡 جارٍ تحميل الطلبات…', '#8a6100'],
+    error: ['🔴 ' + (text || 'خطأ في الاتصال'), 'var(--danger)'],
+    idle: ['⚪ غير متصل بالتحديث المباشر', 'var(--color-5)']
+  };
+  const [label, color] = map[kind] || map.idle;
+  el.textContent = label;
+  el.style.color = color;
+}
+function showOrdersNotice(msg, kind) {
+  const box = document.getElementById('ordersErrorBox');
+  if (!box) return;
+  if (!msg) { box.style.display = 'none'; box.textContent = ''; return; }
+  box.className = 'orders-notice ' + (kind === 'hint' ? 'hint' : 'error');
+  box.textContent = msg;
+  box.style.display = 'block';
+}
+
+function parseOrderDate(o) {
+  const raw = o ? (o.created_at ?? o.date) : null;
+  if (raw === null || raw === undefined || raw === '') return null;
+  if (raw instanceof Date) return isNaN(raw.getTime()) ? null : raw;
+  let s = String(raw).trim();
+  // صيغة Postgres (مسافة بدل T، وكسور ثانية طويلة، وإزاحة +00) قد لا تفهمها Safari
+  s = s.replace(/^(\d{4}-\d{2}-\d{2}) /, '$1T').replace(/(\.\d{3})\d+/, '$1').replace(/(\d{2}:\d{2}(?::\d{2})?)([+-]\d{2})$/, '$1$2:00');
+  let d = new Date(s);
+  if (isNaN(d.getTime())) d = new Date(String(raw));
+  return isNaN(d.getTime()) ? null : d;
+}
+function orderTotal(o) {
+  const raw = o.final_total ?? o.total;
+  if (raw !== null && raw !== undefined && raw !== '' && Number.isFinite(Number(raw))) return roundMoney(Number(raw));
+  const sub = Number(o.subtotal);
+  return Number.isFinite(sub) ? roundMoney(sub + (Number(o.delivery_fee) || 0)) : 0;
+}
+function parseItems(v) {
+  let arr = v;
+  if (typeof v === 'string') { try { arr = JSON.parse(v); } catch (e) { arr = []; } }
+  return Array.isArray(arr) ? arr.filter(i => i && typeof i === 'object') : [];
+}
+function orderKey(o) { return o.id ?? o.order_num; }
+function orderTime(o) { const d = parseOrderDate(o); return d ? d.getTime() : 0; }
+function sortOrders() { state.orders.sort((a, b) => orderTime(b) - orderTime(a)); }
+
+async function refreshOrders(manual) {
+  if (!isConfigured) { showOrdersNotice(''); renderAdminOrders(); return true; }
+  setOrdersStatus('loading');
+  try {
+    const { data, error } = await sb.from(ORDERS_TABLE).select('*').order('created_at', { ascending: false });
+    if (error) {
+      showOrdersNotice('تعذّر تحميل الطلبات: ' + friendlyOrderError(error) + ' — طبّق سياسات RLS الموضحة في SQL.', 'error');
+      setOrdersStatus('error', 'فشل تحميل الطلبات');
+      if (manual) showToast('فشل تحميل الطلبات');
+      return false;
+    }
+    const rows = Array.isArray(data) ? data : [];
+    const { data: sess } = await sb.auth.getSession();
+    const signedIn = !!(sess && sess.session);
+    state.orders = rows;
+    sortOrders();
+    if (!signedIn) {
+      showOrdersNotice('تحذير: الطلبات تُقرأ دون تسجيل دخول مشرف، راجع سياسات RLS فوراً لأن بيانات الزبائن قد تكون مكشوفة.', 'error');
+    } else if (!rows.length) {
+      showOrdersNotice('لا توجد طلبات مسجّلة. إذا كنت تتوقع طلبات ولا تظهر، فالأرجح أن سياسة SELECT للمستخدم المسجّل (authenticated) غير موجودة، راجع SQL.', 'hint');
+    } else {
+      showOrdersNotice('');
+    }
+    if (!ordersChannel) setOrdersStatus('idle');
+    renderAdminOrders();
+    if (manual) showToast('تم تحديث الطلبات');
+    return true;
+  } catch (e) {
+    showOrdersNotice('تعذّر الاتصال بالخادم: ' + ((e && e.message) || ''), 'error');
+    setOrdersStatus('error', 'لا يوجد اتصال');
+    return false;
+  }
+}
+
+function handleOrderChange(payload) {
+  try {
+    const type = payload.eventType;
+    if (type === 'DELETE') {
+      const oldKey = String(orderKey(payload.old || {}));
+      state.orders = state.orders.filter(o => String(orderKey(o)) !== oldKey);
+    } else {
+      const row = payload.new || {};
+      const key = String(orderKey(row));
+      const idx = state.orders.findIndex(o => String(orderKey(o)) === key);
+      if (idx >= 0) state.orders[idx] = row;
+      else {
+        state.orders.unshift(row);
+        if (type === 'INSERT') showToast('🛎️ طلب جديد: ' + (row.order_num || ''));
+      }
+    }
+    sortOrders();
+    renderAdminOrders();
+  } catch (e) { console.error(e); }
+}
+function startOrdersRealtime() {
+  if (!isConfigured || ordersChannel) return;
+  try {
+    ordersChannel = sb.channel('admin-orders-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: ORDERS_TABLE }, handleOrderChange)
+      .subscribe(status => {
+        if (status === 'SUBSCRIBED') setOrdersStatus('live');
+        else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') setOrdersStatus('error', 'التحديث الفوري متوقف، استخدم زر التحديث');
+        else if (status === 'CLOSED') setOrdersStatus('idle');
+      });
+  } catch (e) {
+    console.error(e);
+    ordersChannel = null;
+    setOrdersStatus('error', 'تعذّر تفعيل التحديث الفوري');
+  }
+}
+function stopOrdersRealtime() {
+  if (ordersChannel) {
+    try { sb.removeChannel(ordersChannel); } catch (e) {}
+    ordersChannel = null;
+  }
+  setOrdersStatus('idle');
+}
+window.addEventListener('online', () => syncPendingOrders(false));
+
 function renderReviewGate() {
   const isAr = lang === 'ar';
   const ordered = readLS(ORDERS_KEY);
@@ -1561,7 +1877,10 @@ async function addReview() {
   const orderNum = document.getElementById('revOrder').value;
   if (!orderNum) { showToast(lang === 'ar' ? 'لازم تكون عندك طلب مرسل قبل التقييم' : 'You need a submitted order to review'); return; }
   if (!name || !text) { showToast(lang === 'ar' ? 'برجاء كتابة الاسم والرأي' : 'Enter name and review'); return; }
-  if (isConfigured) await sb.from('reviews').insert({ name, stars, text });
+  if (isConfigured) {
+    const { error: revErr } = await sb.from('reviews').insert({ name, stars, text });
+    if (revErr) { showToast((lang === 'ar' ? 'تعذّر حفظ التقييم: ' : 'Could not save review: ') + friendlyOrderError(revErr)); return; }
+  }
   writeLS(REVIEWED_KEY, [...readLS(REVIEWED_KEY), orderNum]);
   renderReviewGate();
   state.reviews.unshift({ name, stars, text });
@@ -1603,14 +1922,15 @@ async function logoutAdmin() {
 }
 async function openEditor() {
   document.getElementById('editorOverlay').classList.add('open');
-  if (isConfigured) {
-    const { data } = await sb.from('orders').select('*').order('created_at', { ascending: false });
-    if (data) state.orders = data;
-  }
-  renderAdminOrders(); renderAdminProducts(); renderAdminOffers(); renderAdminBanners(); loadSettingsForm(); loadDeliveryForm();
+  renderPendingOrders();
+  renderAdminOrders();
+  renderAdminProducts(); renderAdminOffers(); renderAdminBanners(); loadSettingsForm(); loadDeliveryForm();
+  await refreshOrders(false);
+  startOrdersRealtime();
+  syncPendingOrders(false);
 }
 
-function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+function closeModal(id) { if (id === 'editorOverlay') stopOrdersRealtime(); document.getElementById(id).classList.remove('open'); }
 function switchEditorTab(tab, btn) {
   ['orders', 'products', 'offers', 'banners', 'delivery', 'settings'].forEach(t => document.getElementById('ed-' + t).style.display = t === tab ? 'block' : 'none');
   btn.parentElement.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
@@ -1773,32 +2093,49 @@ async function delBanner(id) {
   renderHeroSlider();
 }
 
-function renderAdminOrders() {
-  const now = new Date();
-  const filtered = state.orders.filter(o => {
-    const d = new Date(o.created_at || o.date);
-    if (orderFilter === 'day') return d.toDateString() === now.toDateString();
-    if (orderFilter === 'week') return (now - d) <= 7 * 86400000;
-    if (orderFilter === 'month') return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
-    if (orderFilter === 'year') return d.getFullYear() === now.getFullYear();
-    return true;
-  });
-  document.getElementById('statCount').textContent = filtered.length;
-  document.getElementById('statTotal').textContent = filtered.reduce((a, b) => a + Number(b.total), 0) + ' ج.م';
-  document.getElementById('adminOrdersList').innerHTML = filtered.map(o => `
+function orderInPeriod(o, f, now) {
+  if (f === 'all') return true;
+  const d = parseOrderDate(o);
+  if (!d) return false;
+  if (f === 'day') return d.toDateString() === now.toDateString();
+  if (f === 'week') return (now - d) <= 7 * 86400000;
+  if (f === 'month') return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+  if (f === 'year') return d.getFullYear() === now.getFullYear();
+  return true;
+}
+function renderOrderCard(o) {
+  const items = parseItems(o.items);
+  const d = parseOrderDate(o);
+  const subtotal = (o.subtotal !== null && o.subtotal !== undefined && o.subtotal !== '') ? roundMoney(Number(o.subtotal)) : null;
+  const fee = Number(o.delivery_fee) || 0;
+  const itemsHtml = items.map(i => `• ${escapeHtml(i.nameAr)} (${escapeHtml(i.wLabel)}) × ${Number(i.qty) || 0} = ${roundMoney((Number(i.price) || 0) * (Number(i.qty) || 0))} ج.م`).join('<br>');
+  return `
     <div class="order-card">
       <div style="display:flex; justify-content:space-between; flex-wrap:wrap;">
         <strong>رقم الطلب: ${escapeHtml(o.order_num)}</strong>
-        <small>${escapeHtml(new Date(o.created_at).toLocaleString('ar-EG'))}</small>
+        <small>${escapeHtml(d ? d.toLocaleString('ar-EG') : 'بدون تاريخ صالح')}</small>
       </div>
       <div>العميل: ${escapeHtml(o.customer_name)} | هاتف: ${escapeHtml(o.phone1)} ${o.phone2 ? '/ ' + escapeHtml(o.phone2) : ''}</div>
       <div>العنوان: ${escapeHtml(o.city)} — ${escapeHtml(o.address)}</div>
       <div style="margin:6px 0; font-size:0.88rem; background:var(--color-1); padding:8px; border-radius:8px;">
-        ${(o.items || []).map(i => `• ${escapeHtml(i.nameAr)} (${escapeHtml(i.wLabel)}) × ${Number(i.qty) || 0} = ${roundMoney((Number(i.price) || 0) * (Number(i.qty) || 0))} ج.م`).join('<br>')}
+        ${itemsHtml}
       </div>
-      ${o.subtotal != null ? `<div style="font-size:0.9rem;">المجموع الفرعي: ${o.subtotal} ج.م | التوصيل: ${Number(o.delivery_fee) > 0 ? o.delivery_fee + ' ج.م' : 'مجاني'}</div>` : ''}
-      <strong>الإجمالي: ${o.final_total ?? o.total} ج.م</strong>
-    </div>`).join('') || '<p style="opacity:0.7;">لا توجد طلبات في هذه الفترة.</p>';
+      ${subtotal !== null ? `<div style="font-size:0.9rem;">المجموع الفرعي: ${subtotal} ج.م | التوصيل: ${fee > 0 ? fee + ' ج.م' : 'مجاني'}</div>` : ''}
+      <strong>الإجمالي: ${orderTotal(o)} ج.م</strong>
+    </div>`;
+}
+function renderAdminOrders() {
+  const now = new Date();
+  const list = state.orders.filter(o => orderInPeriod(o, orderFilter, now));
+  const sum = list.reduce((a, o) => a + orderTotal(o), 0);
+  document.getElementById('statCount').textContent = list.length;
+  document.getElementById('statTotal').textContent = roundMoney(sum) + ' ج.م';
+  document.getElementById('adminOrdersList').innerHTML =
+    list.map(renderOrderCard).join('') || '<p style="opacity:0.7;">لا توجد طلبات في هذه الفترة.</p>';
+  if (orderFilter !== 'all') {
+    const undated = state.orders.filter(o => !parseOrderDate(o)).length;
+    if (undated) showOrdersNotice(`يوجد ${undated} طلب بدون تاريخ صالح، ولن يظهر في الفلاتر الزمنية. اختر "الكل" لعرضه.`, 'hint');
+  }
 }
 
 function renderAdminProducts() {
@@ -2145,7 +2482,7 @@ function showToast(msg) {
   setTimeout(() => t.classList.remove('show'), 2500);
 }
 
-loadPublicData();
+loadPublicData().then(() => syncPendingOrders(false));
 </script>
 </body>
 </html>
